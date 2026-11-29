@@ -12,10 +12,12 @@
     :root {
       --bg: #0b0914;
       --card: #151226;
+      --card-inner: #1d1831;
       --card-border: rgba(255, 255, 255, 0.08);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #a855f7;
+      --amber: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
     body {
@@ -210,7 +212,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .sum-card {
       background: var(--card);
@@ -240,6 +242,95 @@
       font-weight: 700;
       cursor: pointer;
     }
+
+    /* VIEW SWITCHER TABS */
+    .view-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      padding: 5px;
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+    .v-tab-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 9px 8px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .v-tab-btn.active {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(99, 102, 241, 0.25));
+      color: #fff;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+    }
+
+    /* WEEKLY NAVIGATOR & SUMMARY BOX */
+    .week-nav-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .week-nav-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .wk-nav-btn {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #e2e8f0;
+      padding: 7px 12px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wk-nav-btn:active { transform: scale(0.95); }
+    .wk-hero-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 8px;
+      background: var(--card-inner);
+      padding: 11px;
+      border-radius: 14px;
+      text-align: center;
+    }
+    .wk-hero-lbl { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+    .wk-hero-val { font-size: 15px; font-weight: 800; color: #fff; }
+
+    .all-weeks-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-top: 14px;
+    }
+    .wk-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-inner);
+      padding: 11px 13px;
+      border-radius: 14px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer;
+    }
+    .wk-list-item.selected {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
     .day-card {
       background: var(--card);
       border: 1px solid var(--card-border);
@@ -269,7 +360,7 @@
       font-size: 12px;
       color: #cbd5e1;
     }
-    .loader { text-align: center; color: var(--muted); padding: 30px 0; font-size: 14px; }
+    .loader { text-align: center; color: var(--muted); padding: 26px 0; font-size: 13.5px; }
   </style>
 </head>
 <body>
@@ -355,7 +446,7 @@
           <div class="sum-val" id="todaySum">--</div>
         </div>
         <div class="sum-card">
-          <div class="sum-lbl" id="t_sumWeek">Last 7 Days</div>
+          <div class="sum-lbl" id="t_sumWeek">This Week</div>
           <div class="sum-val" id="weekSum">--</div>
         </div>
         <div class="sum-card">
@@ -365,10 +456,55 @@
       </div>
 
       <div class="sec-title">
-        <span id="t_logTitle">📊 Daily Expense Log</span>
+        <span id="t_logTitle">📊 Expense Breakdown</span>
         <button class="refresh-btn" id="t_refreshBtn" onclick="loadAllExpenses()">↻ Sync</button>
       </div>
-      <div id="expenseList"><div class="loader" id="t_loading">Loading records...</div></div>
+
+      <!-- Weekly vs Daily View Switcher -->
+      <div class="view-tabs" id="viewTabsBar">
+        <button class="v-tab-btn active" id="tabBtnWeekly" onclick="switchExpenseView('weekly')">📅 Weekly View</button>
+        <button class="v-tab-btn" id="tabBtnDaily" onclick="switchExpenseView('daily')">📋 All Days</button>
+      </div>
+
+      <!-- WEEKLY BREAKDOWN VIEW -->
+      <div id="weeklyViewSection">
+        <div class="week-nav-card" id="weekNavCard">
+          <div class="week-nav-top">
+            <button class="wk-nav-btn" onclick="changeClientWeek(-1)" id="t_prevWk">← Prev</button>
+            <div style="text-align:center;">
+              <div style="font-size:13.5px; font-weight:800; color:#fbbf24;" id="wkViewTitle">Current Week</div>
+              <div style="font-size:11px; color:var(--muted);" id="wkViewRange">--</div>
+            </div>
+            <button class="wk-nav-btn" onclick="changeClientWeek(1)" id="t_nextWk">Next →</button>
+          </div>
+          <div class="wk-hero-row">
+            <div>
+              <div class="wk-hero-lbl" id="t_wkTotLbl">Week Total</div>
+              <div class="wk-hero-val" style="color:#38bdf8;" id="wkSelectedTotal">₹0</div>
+            </div>
+            <div>
+              <div class="wk-hero-lbl" id="t_wkAvgLbl">Daily Avg</div>
+              <div class="wk-hero-val" style="color:#fbbf24;" id="wkSelectedAvg">₹0</div>
+            </div>
+            <div>
+              <div class="wk-hero-lbl" id="t_wkDaysLbl">Logged Days</div>
+              <div class="wk-hero-val" style="color:#34d399;" id="wkSelectedDays">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="weeklyDayCardsList"></div>
+
+        <div class="all-weeks-card" id="allWeeksSummaryCard">
+          <div style="font-size:13.5px; font-weight:800; color:#e2e8f0; margin-bottom:10px;" id="t_allWksTitle">🗓️ All Weeks Summary (Tap to View)</div>
+          <div id="allWeeksList"></div>
+        </div>
+      </div>
+
+      <!-- ALL DAYS FLAT VIEW -->
+      <div id="dailyViewSection" style="display:none;">
+        <div id="expenseList"><div class="loader" id="t_loading">Loading records...</div></div>
+      </div>
     </div>
   </div>
 
@@ -420,10 +556,21 @@
         stCrit: "🔴 NEAR EMPTY",
         stEmpty: "🚨 CRITICAL LOW",
         sumToday: "Today",
-        sumWeek: "Last 7 Days",
+        sumWeek: "This Week",
         sumMonth: "This Month",
-        logTitle: "📊 Daily Expense Log",
+        logTitle: "📊 Expense Breakdown",
         refreshBtn: "↻ Sync",
+        tabWeekly: "📅 Weekly View",
+        tabDaily: "📋 All Days",
+        prevWk: "← Prev",
+        nextWk: "Next →",
+        currWk: "Current Week",
+        lastWk: "Last Week",
+        wkTotLbl: "Week Total",
+        wkAvgLbl: "Daily Avg",
+        wkDaysLbl: "Logged Days",
+        allWksTitle: "🗓️ All Weeks Summary (Tap to View)",
+        noWkRecords: "No expenses recorded in this week",
         loading: "Loading records...",
         noRecords: "No expense records found",
         mMorning: "🌅 Morning",
@@ -461,10 +608,21 @@
         stCrit: "🔴 প্রায় শেষ",
         stEmpty: "🚨 একদম শেষ পর্যায়ে",
         sumToday: "আজকের খরচ",
-        sumWeek: "গত ৭ দিন",
+        sumWeek: "এই সপ্তাহ",
         sumMonth: "এই মাস",
-        logTitle: "📊 দৈনিক খরচের হিসাব",
+        logTitle: "📊 খরচের বিস্তারিত হিসাব",
         refreshBtn: "↻ রিফ্রেশ",
+        tabWeekly: "📅 সাপ্তাহিক হিসাব",
+        tabDaily: "📋 প্রতিদিনের তালিকা",
+        prevWk: "← আগের সপ্তাহ",
+        nextWk: "পরের সপ্তাহ →",
+        currWk: "চলতি সপ্তাহ",
+        lastWk: "গত সপ্তাহ",
+        wkTotLbl: "সপ্তাহের মোট",
+        wkAvgLbl: "দৈনিক গড়",
+        wkDaysLbl: "মোট দিন",
+        allWksTitle: "🗓️ সব সপ্তাহের হিসাব (ট্যাপ করে দেখুন)",
+        noWkRecords: "এই সপ্তাহে কোনো খরচের হিসাব নেই",
         loading: "হিসাব লোড হচ্ছে...",
         noRecords: "কোনো খরচের হিসাব পাওয়া যায়নি",
         mMorning: "🌅 সকাল",
@@ -484,6 +642,8 @@
     let allExpenses = [];
     let currentBudget = null;
     let isSyncAllowed = false;
+    let currentViewMode = "weekly";
+    let selectedWeekOffset = 0;
 
     function t(key) {
       if (customOverrides && customOverrides[key]) return customOverrides[key];
@@ -510,7 +670,15 @@
         t_sumWeek: "sumWeek",
         t_sumMonth: "sumMonth",
         t_logTitle: "logTitle",
-        t_refreshBtn: "refreshBtn"
+        t_refreshBtn: "refreshBtn",
+        tabBtnWeekly: "tabWeekly",
+        tabBtnDaily: "tabDaily",
+        t_prevWk: "prevWk",
+        t_nextWk: "nextWk",
+        t_wkTotLbl: "wkTotLbl",
+        t_wkAvgLbl: "wkAvgLbl",
+        t_wkDaysLbl: "wkDaysLbl",
+        t_allWksTitle: "allWksTitle"
       };
       for (const [elId, key] of Object.entries(map)) {
         const el = document.getElementById(elId);
@@ -720,6 +888,57 @@
       }, 0));
     }
 
+    // ================= MONDAY-TO-SUNDAY WEEK HELPERS =================
+    function getWeekBounds(weekOffset = 0) {
+      const now = new Date();
+      const ist = new Date(now.getTime() + 5.5 * 3600000);
+      const todayObj = new Date(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+      const day = todayObj.getDay();
+      const diffToMon = (day === 0 ? -6 : 1 - day) + (weekOffset * 7);
+      const mon = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate() + diffToMon);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 23, 59, 59);
+      return { mon, sun, todayObj };
+    }
+
+    function getLogsForWeek(weekOffset = 0) {
+      const { mon, sun } = getWeekBounds(weekOffset);
+      return allExpenses
+        .filter(item => {
+          const d = parseSheetDate(item.dateKey);
+          return d && d >= mon && d <= sun;
+        })
+        .sort((a, b) => parseSheetDate(a.dateKey) - parseSheetDate(b.dateKey));
+    }
+
+    function getWeekOffsetForDate(dObj) {
+      const { mon: currMon } = getWeekBounds(0);
+      const day = dObj.getDay();
+      const diffToMon = (day === 0 ? -6 : 1 - day);
+      const targetMon = new Date(dObj.getFullYear(), dObj.getMonth(), dObj.getDate() + diffToMon);
+      return Math.round((targetMon - currMon) / (7 * 86400000));
+    }
+
+    function switchExpenseView(mode) {
+      currentViewMode = mode;
+      document.getElementById("tabBtnWeekly").classList.toggle("active", mode === "weekly");
+      document.getElementById("tabBtnDaily").classList.toggle("active", mode === "daily");
+      document.getElementById("weeklyViewSection").style.display = mode === "weekly" ? "block" : "none";
+      document.getElementById("dailyViewSection").style.display = mode === "daily" ? "block" : "none";
+      renderWeeklySection();
+      renderExpenseCards();
+    }
+
+    function changeClientWeek(dir) {
+      selectedWeekOffset += dir;
+      renderWeeklySection();
+    }
+
+    function jumpToWeekOffset(offset) {
+      selectedWeekOffset = offset;
+      renderWeeklySection();
+      document.getElementById("weekNavCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
     function mergeAndRenderExpenses() {
       if (!isSyncAllowed) {
         allExpenses = [];
@@ -773,22 +992,22 @@
         document.getElementById("weekSum").textContent = "--";
         document.getElementById("monthSum").textContent = "--";
         renderFuelGauge();
+        renderWeeklySection();
         renderExpenseCards();
         return;
       }
 
-      const now = new Date();
-      const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      let todayTotal = 0, weekTotal = 0, monthTotal = 0;
+      const { todayObj } = getWeekBounds(0);
+      const currWeekLogs = getLogsForWeek(0);
+      const weekTotal = currWeekLogs.reduce((s, r) => s + (Number(r.total) || 0), 0);
+      let todayTotal = 0, monthTotal = 0;
 
       allExpenses.forEach(row => {
         const val = Number(row.total) || 0;
         const dObj = parseSheetDate(row.dateKey);
         if (dObj) {
-          if (dObj.getTime() === todayDate.getTime()) todayTotal += val;
-          const diffDays = (todayDate - dObj) / (1000 * 60 * 60 * 24);
-          if (diffDays <= 6 && diffDays >= 0) weekTotal += val;
-          if (dObj.getMonth() === todayDate.getMonth() && dObj.getFullYear() === todayDate.getFullYear()) monthTotal += val;
+          if (dObj.getTime() === todayObj.getTime()) todayTotal += val;
+          if (dObj.getMonth() === todayObj.getMonth() && dObj.getFullYear() === todayObj.getFullYear()) monthTotal += val;
         }
       });
 
@@ -797,7 +1016,110 @@
       document.getElementById("monthSum").textContent = "₹" + monthTotal;
 
       renderFuelGauge();
+      renderWeeklySection();
       renderExpenseCards();
+    }
+
+    function renderWeeklySection() {
+      const navCard = document.getElementById("weekNavCard");
+      const dayListEl = document.getElementById("weeklyDayCardsList");
+      const allWksCard = document.getElementById("allWeeksSummaryCard");
+      const allWksList = document.getElementById("allWeeksList");
+
+      if (!isSyncAllowed) {
+        navCard.style.display = "none";
+        allWksCard.style.display = "none";
+        dayListEl.innerHTML = `
+          <div class="day-card" style="text-align:center; padding:28px 16px; border-color:rgba(245,158,11,0.3);">
+            <div style="font-size:32px; margin-bottom:8px;">🔒</div>
+            <div style="font-size:15px; font-weight:800; color:#fbbf24; margin-bottom:5px;">
+              ${currentLang === "bn" ? "ডাটা সিঙ্ক বন্ধ আছে" : "Data Sync Disabled"}
+            </div>
+            <div style="font-size:12px; color:#94a3b8;">
+              ${currentLang === "bn" ? "হিসাব দেখার জন্য অ্যাডমিন অ্যাপ থেকে এই ডিভাইসের Sync পারমিশন অন করতে হবে।" : "Admin needs to enable Data Sync permission for this device."}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      navCard.style.display = "block";
+      allWksCard.style.display = "block";
+
+      const { mon, sun } = getWeekBounds(selectedWeekOffset);
+      const wkTitle = selectedWeekOffset === 0 ? t("currWk")
+        : selectedWeekOffset === -1 ? t("lastWk")
+        : (currentLang === "bn" ? `${Math.abs(selectedWeekOffset)} সপ্তাহ আগে` : `Week (${selectedWeekOffset > 0 ? "+" : ""}${selectedWeekOffset})`);
+      document.getElementById("wkViewTitle").textContent = wkTitle;
+      document.getElementById("wkViewRange").textContent =
+        `${mon.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} - ${sun.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}`;
+
+      const wkRows = getLogsForWeek(selectedWeekOffset);
+      const wkTot = wkRows.reduce((s, x) => s + (Number(x.total) || 0), 0);
+      const wkAvg = wkRows.length > 0 ? Math.round(wkTot / wkRows.length) : 0;
+
+      document.getElementById("wkSelectedTotal").textContent = "₹" + wkTot;
+      document.getElementById("wkSelectedAvg").textContent = "₹" + wkAvg;
+      document.getElementById("wkSelectedDays").textContent = wkRows.length + (currentLang === "bn" ? " দিন" : " d");
+
+      dayListEl.innerHTML = wkRows.length === 0
+        ? `<div class="loader">${t("noWkRecords")}</div>`
+        : wkRows.map(row => buildSingleDayCardHtml(row)).join("");
+
+      // Group all expenses by week so Baba can see every week's total at a glance
+      const weekGroups = new Map();
+      allExpenses.forEach(row => {
+        const dObj = parseSheetDate(row.dateKey);
+        if (!dObj) return;
+        const off = getWeekOffsetForDate(dObj);
+        if (!weekGroups.has(off)) {
+          const b = getWeekBounds(off);
+          weekGroups.set(off, {
+            offset: off,
+            range: `${b.mon.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} - ${b.sun.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`,
+            total: 0,
+            days: 0
+          });
+        }
+        const g = weekGroups.get(off);
+        g.total += Number(row.total) || 0;
+        g.days += 1;
+      });
+
+      const sortedWeeks = Array.from(weekGroups.values()).sort((a, b) => b.offset - a.offset);
+      allWksList.innerHTML = sortedWeeks.length === 0
+        ? `<div style="font-size:12px; color:var(--muted); text-align:center;">${t("noRecords")}</div>`
+        : sortedWeeks.map(w => {
+            const label = w.offset === 0 ? t("currWk") : w.offset === -1 ? t("lastWk") : w.range;
+            const sub = (w.offset === 0 || w.offset === -1) ? `${w.range} • ${w.days} days` : `${w.days} days logged`;
+            return `
+              <div class="wk-list-item ${w.offset === selectedWeekOffset ? 'selected' : ''}" onclick="jumpToWeekOffset(${w.offset})">
+                <div>
+                  <div style="font-size:13px; font-weight:700; color:#f8fafc;">📅 ${label}</div>
+                  <div style="font-size:11px; color:var(--muted); margin-top:2px;">${sub}</div>
+                </div>
+                <div style="font-size:15px; font-weight:800; color:#fbbf24;">₹${w.total}</div>
+              </div>
+            `;
+          }).join("");
+    }
+
+    function buildSingleDayCardHtml(row) {
+      return `
+        <div class="day-card">
+          <div class="day-top">
+            <span class="day-date">📅 ${row.displayDate}</span>
+            <span class="day-total">₹${row.total || 0}</span>
+          </div>
+          <div class="meals">
+            ${row.morning && row.morning !== "-" ? `<span class="meal-tag">${t("mMorning")}: ${row.morning}</span>` : ""}
+            ${row.noon && row.noon !== "-" ? `<span class="meal-tag">${t("mNoon")}: ${row.noon}</span>` : ""}
+            ${row.afternoon && row.afternoon !== "-" ? `<span class="meal-tag">${t("mAfternoon")}: ${row.afternoon}</span>` : ""}
+            ${row.night && row.night !== "-" ? `<span class="meal-tag">${t("mNight")}: ${row.night}</span>` : ""}
+            ${row.other && row.other !== "-" ? `<span class="meal-tag">${t("mOther")}: ${row.other}</span>` : ""}
+          </div>
+        </div>
+      `;
     }
 
     function renderFuelGauge() {
@@ -903,38 +1225,14 @@
       const listEl = document.getElementById("expenseList");
       if (!listEl) return;
       if (!isSyncAllowed) {
-        listEl.innerHTML = `
-          <div class="day-card" style="text-align:center; padding:28px 16px; border-color:rgba(245,158,11,0.3);">
-            <div style="font-size:32px; margin-bottom:8px;">🔒</div>
-            <div style="font-size:15px; font-weight:800; color:#fbbf24; margin-bottom:5px;">
-              ${currentLang === "bn" ? "ডাটা সিঙ্ক বন্ধ আছে" : "Data Sync Disabled"}
-            </div>
-            <div style="font-size:12px; color:#94a3b8;">
-              ${currentLang === "bn" ? "হিসাব দেখার জন্য অ্যাডমিন অ্যাপ থেকে এই ডিভাইসের Sync পারমিশন অন করতে হবে।" : "Admin needs to enable Data Sync permission for this device."}
-            </div>
-          </div>
-        `;
+        listEl.innerHTML = "";
         return;
       }
       if (allExpenses.length === 0) {
         listEl.innerHTML = `<div class="loader">${t("noRecords")}</div>`;
         return;
       }
-      listEl.innerHTML = allExpenses.slice(0, 30).map(row => `
-        <div class="day-card">
-          <div class="day-top">
-            <span class="day-date">📅 ${row.displayDate}</span>
-            <span class="day-total">₹${row.total || 0}</span>
-          </div>
-          <div class="meals">
-            ${row.morning && row.morning !== "-" ? `<span class="meal-tag">${t("mMorning")}: ${row.morning}</span>` : ""}
-            ${row.noon && row.noon !== "-" ? `<span class="meal-tag">${t("mNoon")}: ${row.noon}</span>` : ""}
-            ${row.afternoon && row.afternoon !== "-" ? `<span class="meal-tag">${t("mAfternoon")}: ${row.afternoon}</span>` : ""}
-            ${row.night && row.night !== "-" ? `<span class="meal-tag">${t("mNight")}: ${row.night}</span>` : ""}
-            ${row.other && row.other !== "-" ? `<span class="meal-tag">${t("mOther")}: ${row.other}</span>` : ""}
-          </div>
-        </div>
-      `).join("");
+      listEl.innerHTML = allExpenses.slice(0, 45).map(row => buildSingleDayCardHtml(row)).join("");
     }
 
     async function loadAllExpenses() {
