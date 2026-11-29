@@ -27,57 +27,34 @@
     }
     .container { max-width: 480px; margin: 0 auto; }
 
-    #loginScreen {
+    #kickedScreen {
       display: none;
       min-height: 88vh;
       flex-direction: column;
       justify-content: center;
       align-items: center;
     }
-    .login-box {
+    .kicked-box {
       width: 100%;
       background: var(--card);
-      border: 1px solid rgba(168, 85, 247, 0.35);
+      border: 1px solid rgba(239, 68, 68, 0.4);
       border-radius: 24px;
-      padding: 28px 22px;
+      padding: 30px 22px;
       text-align: center;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
     }
-    .login-icon { font-size: 44px; margin-bottom: 10px; }
-    .login-title { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: -0.3px; }
-    .login-sub { font-size: 13px; color: var(--muted); margin: 6px 0 22px; }
-    .input-group { text-align: left; margin-bottom: 14px; }
-    .input-group label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; font-weight: 600; }
-    .input-field {
+    .btn-reconnect {
       width: 100%;
-      background: #0d0a1a;
-      border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 14px;
-      padding: 13px 14px;
-      color: #fff;
-      font-size: 15px;
-      outline: none;
-    }
-    .input-field:focus { border-color: #a855f7; }
-    .code-input {
-      text-align: center;
-      font-size: 24px;
-      font-weight: 800;
-      letter-spacing: 10px;
-    }
-    .btn-primary {
-      width: 100%;
-      margin-top: 8px;
+      margin-top: 18px;
       background: linear-gradient(135deg, #9333ea, #6366f1);
       color: #fff;
       border: none;
       border-radius: 14px;
-      padding: 14px;
-      font-size: 15px;
+      padding: 13px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
     }
-    .login-err { color: #f87171; font-size: 13px; margin-top: 12px; min-height: 18px; }
 
     .header {
       display: flex;
@@ -86,7 +63,7 @@
       margin-bottom: 16px;
       padding: 4px 2px;
     }
-    .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+    .brand { display: flex; align-items: center; gap: 10px; }
     .brand-logo {
       width: 40px; height: 40px; border-radius: 12px;
       background: linear-gradient(135deg, #9333ea, #3b82f6);
@@ -102,7 +79,7 @@
       border-radius: 20px;
       font-size: 11px;
       color: #cbd5e1;
-      max-width: 145px;
+      max-width: 150px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -274,34 +251,26 @@
 </head>
 <body>
   <div class="container">
-    <div id="loginScreen">
-      <div class="login-box">
-        <div class="login-icon">🔐</div>
-        <div class="login-title" id="t_loginTitle">Campus Expense Live</div>
-        <div class="login-sub" id="t_loginSub">Enter the 4-digit access PIN to authorize this device</div>
-        <div class="input-group">
-          <label id="t_devLabel">Device Name (Optional)</label>
-          <input type="text" id="deviceLabelInput" class="input-field" placeholder="e.g. Primary Phone / Desk" />
-        </div>
-        <div class="input-group">
-          <label id="t_pinLabel">4-Digit Access PIN</label>
-          <input type="tel" id="accessCodeInput" maxlength="4" class="input-field code-input" placeholder="••••" />
-        </div>
-        <button class="btn-primary" id="t_loginBtn" onclick="verifyLogin()">Verify & Connect</button>
-        <div class="login-err" id="loginError"></div>
+    <!-- Shown only if Admin removes this device -->
+    <div id="kickedScreen">
+      <div class="kicked-box">
+        <div style="font-size:44px; margin-bottom:10px;">🚫</div>
+        <div style="font-size:20px; font-weight:800; color:#f87171;">Device Disconnected</div>
+        <div style="font-size:13px; color:#94a3b8; margin-top:8px;">This device was removed by the Admin.</div>
+        <button class="btn-reconnect" onclick="reconnectDevice()">↻ Re-Register Device</button>
       </div>
     </div>
 
-    <div id="mainApp" style="display:none;">
+    <div id="mainApp">
       <div class="header">
-        <div class="brand" onclick="handleSecretTap()">
+        <div class="brand">
           <div class="brand-logo">🎓</div>
           <div>
             <h1 id="t_appTitle">Campus Expense</h1>
             <p id="t_liveStatus">● Live Cloud Sync</p>
           </div>
         </div>
-        <div class="device-pill" id="deviceBadge" onclick="openBgPermissions()" title="Tap to verify background permissions">📱 Connected</div>
+        <div class="device-pill" id="deviceBadge" onclick="openBgPermissions()" title="Tap to verify permissions">📱 Connecting...</div>
       </div>
 
       <div id="alertBanner">
@@ -315,7 +284,7 @@
       <div class="fuel-card" id="fuelCard">
         <div class="fuel-header">
           <div class="fuel-title" id="t_fuelTitle">⛽ Budget Fuel Meter</div>
-          <div class="fuel-badge" id="fuelStatusBadge">⚪ NO BUDGET SET</div>
+          <div class="fuel-badge" id="fuelStatusBadge">🔒 SYNC OFF</div>
         </div>
         <div class="gauge-wrapper">
           <div class="gauge-labels">
@@ -344,21 +313,21 @@
             <div class="f-stat-val" id="budgetLeft" style="color:#94a3b8;">--</div>
           </div>
         </div>
-        <div class="fuel-meta" id="budgetMeta">No active budget cycle set</div>
+        <div class="fuel-meta" id="budgetMeta">Data sync is disabled for this device by Admin</div>
       </div>
 
       <div class="summary-grid">
         <div class="sum-card">
           <div class="sum-lbl" id="t_sumToday">Today</div>
-          <div class="sum-val" id="todaySum">₹0</div>
+          <div class="sum-val" id="todaySum">--</div>
         </div>
         <div class="sum-card">
           <div class="sum-lbl" id="t_sumWeek">Last 7 Days</div>
-          <div class="sum-val" id="weekSum">₹0</div>
+          <div class="sum-val" id="weekSum">--</div>
         </div>
         <div class="sum-card">
           <div class="sum-lbl" id="t_sumMonth">This Month</div>
-          <div class="sum-val" id="monthSum">₹0</div>
+          <div class="sum-val" id="monthSum">--</div>
         </div>
       </div>
 
@@ -366,12 +335,14 @@
         <span id="t_logTitle">📊 Daily Expense Log</span>
         <button class="refresh-btn" id="t_refreshBtn" onclick="loadAllExpenses()">↻ Sync</button>
       </div>
-      <div id="expenseList"><div class="loader" id="t_loading">Loading records...</div></div>
+      <div id="expenseList"><div class="loader" id="t_loading">Initializing device...</div></div>
     </div>
   </div>
 
   <script>
-    const CFG = window.APP_CONFIG || {
+    const LATEST_SHEET_URL = "https://script.google.com/macros/s/AKfycbyhJp6EQwI2T8uK_eHDcMRVKd2suSkMckeWK20Je3AiTvy13UuWAKt-l4czWYmXPLVG/exec";
+
+    const CFG = Object.assign({
       firebaseConfig: {
         apiKey: ["AI","zaSyCZnEE","SIbg6at35t","4GZBdNcvCx","SnAXB2oI"].join(""),
         authDomain: "campus-expense-pro.firebaseapp.com",
@@ -380,24 +351,16 @@
         storageBucket: "campus-expense-pro.firebasestorage.app",
         messagingSenderId: "1044806088917",
         appId: "1:1044806088917:web:647b0539dd5afe36beca5c"
-      },
-      sheetApiUrl: "https://script.google.com/macros/s/AKfycbyhJp6EQwI2T8uK_eHDcMRVKd2suSkMckeWK20Je3AiTvy13UuWAKt-l4czWYmXPLVG/exec"
-    };
+      }
+    }, window.APP_CONFIG || {}, {
+      sheetApiUrl: LATEST_SHEET_URL
+    });
 
     firebase.initializeApp(CFG.firebaseConfig);
     const db = firebase.database();
 
     const DICT = {
       en: {
-        loginTitle: "Campus Expense Live",
-        loginSub: "Enter the 4-digit access PIN to authorize this device",
-        devLabel: "Device Name (Optional)",
-        devPlaceholder: "e.g. Primary Phone / Desk",
-        pinLabel: "4-Digit Access PIN",
-        loginBtn: "Verify & Connect",
-        errPinLen: "Please enter a valid 4-digit PIN.",
-        errWrongPin: "❌ Invalid PIN! Check with Admin.",
-        errNet: "Network error. Please check your internet.",
         appTitle: "Campus Expense",
         liveStatus: "● Live Cloud Sync",
         alertHeader: "🔔 PRIORITY NOTICE",
@@ -430,15 +393,6 @@
         daysLbl: "days"
       },
       bn: {
-        loginTitle: "Campus Expense Live",
-        loginSub: "ডিভাইস ভেরিফাই করতে ৪-ডিজিট অ্যাক্সেস পিন দিন",
-        devLabel: "ডিভাইসের নাম (ঐচ্ছিক)",
-        devPlaceholder: "যেমন: প্রাইমারি ফোন / শপ ডেস্ক",
-        pinLabel: "৪-ডিজিট অ্যাক্সেস পিন",
-        loginBtn: "ভেরিফাই ও কানেক্ট করুন",
-        errPinLen: "সঠিক ৪ সংখ্যার পিন দিন।",
-        errWrongPin: "❌ ভুল পিন! অ্যাডমিনের কাছ থেকে সঠিক পিন নিন।",
-        errNet: "নেটওয়ার্ক সমস্যা! ইন্টারনেট চেক করুন।",
         appTitle: "Campus Expense",
         liveStatus: "● লাইভ ক্লাউড সিঙ্ক",
         alertHeader: "🔔 জরুরি বার্তা",
@@ -479,9 +433,6 @@
     let allExpenses = [];
     let currentBudget = null;
     let isSyncAllowed = false;
-    let adminUninstallPin = localStorage.getItem("cel_uninstall_pin") || "";
-    let tapCount = 0;
-    let tapTimer = null;
 
     function t(key) {
       if (customOverrides && customOverrides[key]) return customOverrides[key];
@@ -490,11 +441,6 @@
 
     function applyTranslations() {
       const map = {
-        t_loginTitle: "loginTitle",
-        t_loginSub: "loginSub",
-        t_devLabel: "devLabel",
-        t_pinLabel: "pinLabel",
-        t_loginBtn: "loginBtn",
         t_appTitle: "appTitle",
         t_liveStatus: "liveStatus",
         t_alertHeader: "alertHeader",
@@ -514,8 +460,6 @@
         const el = document.getElementById(elId);
         if (el) el.textContent = t(key);
       }
-      const devInp = document.getElementById("deviceLabelInput");
-      if (devInp) devInp.placeholder = t("devPlaceholder");
       recomputeSummariesAndRender();
     }
 
@@ -523,13 +467,6 @@
       const cfg = snap.val() || {};
       if (cfg.clientLang && (cfg.clientLang === "en" || cfg.clientLang === "bn")) {
         currentLang = cfg.clientLang;
-      }
-      if (cfg.uninstallPin) {
-        adminUninstallPin = String(cfg.uninstallPin);
-        localStorage.setItem("cel_uninstall_pin", adminUninstallPin);
-      } else {
-        adminUninstallPin = "";
-        localStorage.removeItem("cel_uninstall_pin");
       }
       customOverrides = cfg.customTexts || {};
       applyTranslations();
@@ -552,87 +489,85 @@
       } catch (e) {}
     }
 
+    async function autoRegisterDevice() {
+      const hwModel = getHwModel();
+      const deviceId = "dev_" + Date.now() + "_" + Math.floor(100 + Math.random() * 900);
+
+      try {
+        await db.ref("devices/" + deviceId).set({
+          id: deviceId,
+          model: hwModel,
+          label: hwModel,
+          loginTime: Date.now(),
+          lastSeen: Date.now(),
+          status: "active",
+          syncAllowed: false,
+          uninstallLocked: true,
+          blockStop: false
+        });
+      } catch (e) {}
+
+      localStorage.setItem("cel_device_id", deviceId);
+      localStorage.setItem("cel_device_label", hwModel);
+      document.getElementById("deviceBadge").textContent = "📱 " + hwModel;
+
+      try {
+        if (window.AndroidBridge && window.AndroidBridge.setDeviceId) {
+          window.AndroidBridge.setDeviceId(deviceId, hwModel);
+        }
+      } catch (e) {}
+
+      startRealtimeListeners(deviceId);
+    }
+
+    function reconnectDevice() {
+      localStorage.removeItem("cel_device_id");
+      localStorage.removeItem("cel_device_label");
+      document.getElementById("kickedScreen").style.display = "none";
+      document.getElementById("mainApp").style.display = "block";
+      autoRegisterDevice();
+    }
+
     function initApp() {
       applyTranslations();
       const savedDevId = localStorage.getItem("cel_device_id");
       const savedLabel = localStorage.getItem("cel_device_label");
+
       if (!savedDevId) {
-        document.getElementById("loginScreen").style.display = "flex";
-        document.getElementById("mainApp").style.display = "none";
+        autoRegisterDevice();
       } else {
-        document.getElementById("loginScreen").style.display = "none";
-        document.getElementById("mainApp").style.display = "block";
-        document.getElementById("deviceBadge").textContent = "📱 " + (savedLabel || getHwModel());
+        const displayLbl = savedLabel || getHwModel();
+        document.getElementById("deviceBadge").textContent = "📱 " + displayLbl;
         try {
           if (window.AndroidBridge && window.AndroidBridge.setDeviceId) {
-            window.AndroidBridge.setDeviceId(savedDevId, savedLabel || getHwModel());
+            window.AndroidBridge.setDeviceId(savedDevId, displayLbl);
           }
         } catch (e) {}
         startRealtimeListeners(savedDevId);
       }
     }
 
-    async function verifyLogin() {
-      const code = document.getElementById("accessCodeInput").value.trim();
-      const customLabel = document.getElementById("deviceLabelInput").value.trim();
-      const errEl = document.getElementById("loginError");
-      errEl.textContent = "";
-
-      if (code.length !== 4) {
-        errEl.textContent = t("errPinLen");
-        return;
-      }
-
-      try {
-        const snap = await db.ref("config/accessCode").once("value");
-        const validCode = snap.val();
-        if (!validCode || String(code) !== String(validCode)) {
-          errEl.textContent = t("errWrongPin");
-          return;
-        }
-
-        const hwModel = getHwModel();
-        const finalLabel = customLabel || hwModel;
-        const deviceId = "dev_" + Date.now() + "_" + Math.floor(100 + Math.random() * 900);
-
-        await db.ref("devices/" + deviceId).set({
-          id: deviceId,
-          model: hwModel,
-          label: finalLabel,
-          loginTime: Date.now(),
-          lastSeen: Date.now(),
-          status: "active",
-          syncAllowed: false
-        });
-
-        localStorage.setItem("cel_device_id", deviceId);
-        localStorage.setItem("cel_device_label", finalLabel);
-
-        try {
-          if (window.AndroidBridge && window.AndroidBridge.setDeviceId) {
-            window.AndroidBridge.setDeviceId(deviceId, finalLabel);
-          }
-        } catch (e) {}
-
-        initApp();
-      } catch (e) {
-        errEl.textContent = t("errNet");
-      }
-    }
-
     function startRealtimeListeners(deviceId) {
       db.ref("devices/" + deviceId).on("value", (snap) => {
         const val = snap.val();
-        if (!val || val.status === "kicked") {
-          localStorage.removeItem("cel_device_id");
-          localStorage.removeItem("cel_device_label");
+        if (!val) {
+          autoRegisterDevice();
+          return;
+        }
+        if (val.status === "kicked") {
+          document.getElementById("mainApp").style.display = "none";
+          document.getElementById("kickedScreen").style.display = "flex";
           try {
             if (window.AndroidBridge && window.AndroidBridge.clearDeviceId) {
               window.AndroidBridge.clearDeviceId();
             }
           } catch (e) {}
-          location.reload();
           return;
+        }
+
+        if (val.label) {
+          localStorage.setItem("cel_device_label", val.label);
+          document.getElementById("deviceBadge").textContent = "📱 " + val.label;
         }
 
         const prevSync = isSyncAllowed;
@@ -682,13 +617,9 @@
       if (!dateStr) return null;
       const clean = String(dateStr).trim();
       const dmy = clean.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-      if (dmy) {
-        return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
-      }
+      if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
       const ymd = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (ymd) {
-        return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
-      }
+      if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
       const fallback = new Date(clean);
       if (!isNaN(fallback.getTime())) {
         const ist = new Date(fallback.getTime() + 5.5 * 60 * 60 * 1000);
@@ -700,10 +631,7 @@
     function normalizeDateKey(dateStr) {
       const d = parseSheetDate(dateStr);
       if (!d) return "";
-      const dd = String(d.getDate()).padStart(2, "0");
-      const mm = String(d.getMonth() + 1).padStart(2, "0");
-      const yyyy = d.getFullYear();
-      return `${dd}/${mm}/${yyyy}`;
+      return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
     }
 
     function parseRowTotal(row) {
@@ -944,29 +872,6 @@
         mergeAndRenderExpenses();
       } catch (e) {
         mergeAndRenderExpenses();
-      }
-    }
-
-    function handleSecretTap() {
-      tapCount++;
-      clearTimeout(tapTimer);
-      tapTimer = setTimeout(() => { tapCount = 0; }, 2000);
-      if (tapCount >= 5) {
-        tapCount = 0;
-        if (!adminUninstallPin) {
-          alert("Uninstall Unlock PIN is not set yet. Set it from your Admin App Control panel.");
-          return;
-        }
-        const pin = prompt("Enter Admin Uninstall Unlock PIN:");
-        if (pin !== null && String(pin).trim() === adminUninstallPin) {
-          try {
-            if (window.AndroidBridge && window.AndroidBridge.disableDeviceAdmin) {
-              window.AndroidBridge.disableDeviceAdmin();
-            }
-          } catch (e) {}
-        } else if (pin !== null) {
-          alert("❌ Incorrect PIN!");
-        }
       }
     }
 
