@@ -381,7 +381,7 @@
         messagingSenderId: "1044806088917",
         appId: "1:1044806088917:web:647b0539dd5afe36beca5c"
       },
-      sheetApiUrl: "https://script.google.com/macros/s/AKfycbxY-HmehplAlhgq4RUmolx2HxsnuSJ1isHi3UTTuO_8FvsAdGgc8qEc-doefN6cTXNZ/exec"
+      sheetApiUrl: "https://script.google.com/macros/s/AKfycbyhJp6EQwI2T8uK_eHDcMRVKd2suSkMckeWK20Je3AiTvy13UuWAKt-l4czWYmXPLVG/exec"
     };
 
     firebase.initializeApp(CFG.firebaseConfig);
@@ -478,6 +478,7 @@
     let liveFirebaseExpenses = {};
     let allExpenses = [];
     let currentBudget = null;
+    let isSyncAllowed = false;
     let adminUninstallPin = localStorage.getItem("cel_uninstall_pin") || "";
     let tapCount = 0;
     let tapTimer = null;
@@ -568,7 +569,6 @@
           }
         } catch (e) {}
         startRealtimeListeners(savedDevId);
-        loadAllExpenses();
       }
     }
 
@@ -601,7 +601,8 @@
           label: finalLabel,
           loginTime: Date.now(),
           lastSeen: Date.now(),
-          status: "active"
+          status: "active",
+          syncAllowed: false
         });
 
         localStorage.setItem("cel_device_id", deviceId);
@@ -631,6 +632,17 @@
             }
           } catch (e) {}
           location.reload();
+          return;
+        }
+
+        const prevSync = isSyncAllowed;
+        isSyncAllowed = (val.syncAllowed === true);
+        if (isSyncAllowed) {
+          if (!prevSync) loadAllExpenses();
+          mergeAndRenderExpenses();
+        } else {
+          allExpenses = [];
+          recomputeSummariesAndRender();
         }
       });
 
@@ -707,6 +719,11 @@
     }
 
     function mergeAndRenderExpenses() {
+      if (!isSyncAllowed) {
+        allExpenses = [];
+        recomputeSummariesAndRender();
+        return;
+      }
       const map = new Map();
 
       sheetExpenses.forEach(r => {
@@ -749,6 +766,15 @@
     }
 
     function recomputeSummariesAndRender() {
+      if (!isSyncAllowed) {
+        document.getElementById("todaySum").textContent = "--";
+        document.getElementById("weekSum").textContent = "--";
+        document.getElementById("monthSum").textContent = "--";
+        renderFuelGauge();
+        renderExpenseCards();
+        return;
+      }
+
       const now = new Date();
       const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       let todayTotal = 0, weekTotal = 0, monthTotal = 0;
@@ -779,6 +805,22 @@
       const pctLabel = document.getElementById("fuelPctLabel");
 
       card.classList.remove("fuel-critical");
+
+      if (!isSyncAllowed) {
+        badge.style.background = "rgba(245, 158, 11, 0.16)";
+        badge.style.color = "#fbbf24";
+        badge.textContent = "🔒 SYNC OFF";
+        pctLabel.textContent = "--";
+        pctLabel.style.color = "#94a3b8";
+        fill.style.width = "0%";
+        fill.style.background = "#475569";
+        document.getElementById("budgetTotal").textContent = "--";
+        document.getElementById("budgetSpent").textContent = "--";
+        document.getElementById("budgetLeft").textContent = "--";
+        document.getElementById("budgetLeft").style.color = "#94a3b8";
+        document.getElementById("budgetMeta").textContent = currentLang === "bn" ? "অ্যাডমিন এই ডিভাইসে ডাটা সিঙ্ক বন্ধ রেখেছেন" : "Data sync is disabled for this device by Admin";
+        return;
+      }
 
       if (!currentBudget || !currentBudget.total || Number(currentBudget.total) <= 0) {
         badge.style.background = "rgba(148, 163, 184, 0.16)";
@@ -858,6 +900,20 @@
     function renderExpenseCards() {
       const listEl = document.getElementById("expenseList");
       if (!listEl) return;
+      if (!isSyncAllowed) {
+        listEl.innerHTML = `
+          <div class="day-card" style="text-align:center; padding:28px 16px; border-color:rgba(245,158,11,0.3);">
+            <div style="font-size:32px; margin-bottom:8px;">🔒</div>
+            <div style="font-size:15px; font-weight:800; color:#fbbf24; margin-bottom:5px;">
+              ${currentLang === "bn" ? "ডাটা সিঙ্ক বন্ধ আছে" : "Data Sync Disabled"}
+            </div>
+            <div style="font-size:12px; color:#94a3b8;">
+              ${currentLang === "bn" ? "হিসাব দেখার জন্য অ্যাডমিন অ্যাপ থেকে এই ডিভাইসের Sync পারমিশন অন করতে হবে।" : "Admin needs to enable Data Sync permission for this device."}
+            </div>
+          </div>
+        `;
+        return;
+      }
       if (allExpenses.length === 0) {
         listEl.innerHTML = `<div class="loader">${t("noRecords")}</div>`;
         return;
@@ -880,6 +936,7 @@
     }
 
     async function loadAllExpenses() {
+      if (!isSyncAllowed) return;
       try {
         const res = await fetch(CFG.sheetApiUrl);
         const raw = await res.json();
@@ -890,7 +947,6 @@
       }
     }
 
-    // No default PIN! Strictly checks Admin-configured PIN from Firebase
     function handleSecretTap() {
       tapCount++;
       clearTimeout(tapTimer);
