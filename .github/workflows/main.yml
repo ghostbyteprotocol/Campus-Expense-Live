@@ -26,7 +26,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Build Capacitor & Inject Live Mid-Ring Volume Control + Default Tone Reset
+      - name: Build Capacitor & Inject Per-Device Kid-Safe Stop Button Lock
         run: |
           npm install --no-audit --no-fund
           npm run build
@@ -96,26 +96,35 @@ jobs:
           package com.ayan.expenselive;
 
           import android.app.Activity;
+          import android.app.AlertDialog;
           import android.app.KeyguardManager;
           import android.content.BroadcastReceiver;
           import android.content.Context;
           import android.content.Intent;
           import android.content.IntentFilter;
+          import android.content.SharedPreferences;
           import android.graphics.Color;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.os.Build;
           import android.os.Bundle;
+          import android.text.InputType;
           import android.view.Gravity;
           import android.view.KeyEvent;
           import android.view.WindowManager;
           import android.widget.Button;
+          import android.widget.EditText;
           import android.widget.LinearLayout;
           import android.widget.TextView;
+          import android.widget.Toast;
 
           public class EmergencyAlertActivity extends Activity {
               private TextView subLabel;
               private TextView msgView;
+              private Button stopBtn;
+              private boolean isStopBlocked = false;
+              private int lockTapCount = 0;
+              private long lastLockTapTime = 0;
 
               private final BroadcastReceiver closeUiReceiver = new BroadcastReceiver() {
                   @Override
@@ -129,6 +138,10 @@ jobs:
                   public void onReceive(Context context, Intent intent) {
                       int newVol = intent.getIntExtra("volume", -1);
                       String newMsg = intent.getStringExtra("msg");
+                      if (intent.hasExtra("blockStop")) {
+                          isStopBlocked = intent.getBooleanExtra("blockStop", false);
+                          refreshStopBtnStyle();
+                      }
                       if (newVol >= 0 && subLabel != null) {
                           subLabel.setText("Priority Notice • Locked Volume " + newVol + "%");
                       }
@@ -169,6 +182,7 @@ jobs:
                       msg = "Priority Alert! Please check.";
                   }
                   int volumePct = getIntent().getIntExtra("volume", 100);
+                  isStopBlocked = getIntent().getBooleanExtra("blockStop", false);
 
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
@@ -222,25 +236,85 @@ jobs:
                   msgView.setLayoutParams(msgParams);
                   root.addView(msgView);
 
-                  Button stopBtn = new Button(this);
-                  stopBtn.setText("⏹  STOP ALARM");
-                  stopBtn.setTextColor(Color.WHITE);
-                  stopBtn.setTextSize(22f);
+                  stopBtn = new Button(this);
                   stopBtn.setTypeface(null, Typeface.BOLD);
-                  GradientDrawable btnBg = new GradientDrawable();
-                  btnBg.setColor(Color.parseColor("#EF4444"));
-                  btnBg.setCornerRadius(40f);
-                  stopBtn.setBackground(btnBg);
-                  stopBtn.setPadding(90, 48, 90, 48);
+                  stopBtn.setPadding(70, 46, 70, 46);
+                  refreshStopBtnStyle();
+
                   stopBtn.setOnClickListener(v -> {
-                      Intent stopSvc = new Intent(this, LiveMonitorService.class);
-                      stopSvc.setAction("ACTION_STOP_ALARM");
-                      startService(stopSvc);
-                      closeScreen();
+                      if (!isStopBlocked) {
+                          triggerStop(false);
+                          return;
+                      }
+                      long now = System.currentTimeMillis();
+                      if (now - lastLockTapTime > 2500) {
+                          lockTapCount = 0;
+                      }
+                      lastLockTapTime = now;
+                      lockTapCount++;
+
+                      if (lockTapCount >= 5) {
+                          lockTapCount = 0;
+                          promptAdminPinOverride();
+                      } else if (lockTapCount == 1) {
+                          Toast.makeText(this, "🔒 Stop button is locked by Ayan!", Toast.LENGTH_SHORT).show();
+                      }
                   });
                   root.addView(stopBtn);
 
                   setContentView(root);
+              }
+
+              private void refreshStopBtnStyle() {
+                  if (stopBtn == null) return;
+                  GradientDrawable btnBg = new GradientDrawable();
+                  btnBg.setCornerRadius(40f);
+                  if (isStopBlocked) {
+                      stopBtn.setText("🔒  STOP LOCKED BY ADMIN");
+                      stopBtn.setTextColor(Color.parseColor("#FDE68A"));
+                      stopBtn.setTextSize(17f);
+                      btnBg.setColor(Color.parseColor("#1E1B2E"));
+                      btnBg.setStroke(3, Color.parseColor("#F59E0B"));
+                  } else {
+                      stopBtn.setText("⏹  STOP ALARM");
+                      stopBtn.setTextColor(Color.WHITE);
+                      stopBtn.setTextSize(22f);
+                      btnBg.setColor(Color.parseColor("#EF4444"));
+                  }
+                  stopBtn.setBackground(btnBg);
+              }
+
+              private void promptAdminPinOverride() {
+                  SharedPreferences prefs = getSharedPreferences("ExpenseLivePrefs", Context.MODE_PRIVATE);
+                  String savedPin = prefs.getString("uninstall_pin", "");
+                  if (savedPin.isEmpty()) {
+                      Toast.makeText(this, "Locked! Only Admin app can stop this ring.", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  EditText input = new EditText(this);
+                  input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+                  input.setHint("Admin PIN");
+                  new AlertDialog.Builder(this)
+                      .setTitle("🔒 Admin Override")
+                      .setMessage("Enter Admin PIN to stop locked alarm:")
+                      .setView(input)
+                      .setPositiveButton("Unlock & Stop", (d, w) -> {
+                          if (savedPin.equals(input.getText().toString().trim())) {
+                              triggerStop(true);
+                          } else {
+                              Toast.makeText(this, "❌ Wrong PIN!", Toast.LENGTH_SHORT).show();
+                          }
+                      })
+                      .setNegativeButton("Cancel", null)
+                      .show();
+              }
+
+              private void triggerStop(boolean forceAdmin) {
+                  Intent stopSvc = new Intent(this, LiveMonitorService.class);
+                  stopSvc.setAction("ACTION_STOP_ALARM");
+                  stopSvc.putExtra("forceAdmin", forceAdmin);
+                  startService(stopSvc);
+                  closeScreen();
               }
 
               @Override
@@ -311,7 +385,7 @@ jobs:
 
           public class LiveMonitorService extends Service {
               private static final String FB_DB = "https://campus-expense-pro-default-rtdb.firebaseio.com";
-              private static final String SHEET_API = "https://script.google.com/macros/s/AKfycbxY-HmehplAlhgq4RUmolx2HxsnuSJ1isHi3UTTuO_8FvsAdGgc8qEc-doefN6cTXNZ/exec";
+              private static final String SHEET_API = "https://script.google.com/macros/s/AKfycbyhJp6EQwI2T8uK_eHDcMRVKd2suSkMckeWK20Je3AiTvy13UuWAKt-l4czWYmXPLVG/exec";
               private static final String SILENT_CHANNEL = "live_monitor_silent";
               private static final String ALERT_CHANNEL = "expense_live_alerts_v2";
               private static final String FULLSCREEN_CHANNEL = "ayan_fullscreen_ring_v5";
@@ -320,10 +394,12 @@ jobs:
               private Runnable fbChecker;
               private Runnable sheetChecker;
               private Runnable volEnforcer;
+              private Runnable safetyAutoStop;
 
               private volatile boolean isFbChecking = false;
               private volatile boolean isAudioSyncing = false;
               private volatile boolean isAlarmPlaying = false;
+              private volatile boolean currentBlockStop = false;
 
               private MediaPlayer activePlayer;
               private AudioManager audioManager;
@@ -342,11 +418,14 @@ jobs:
 
                   handler = new Handler(Looper.getMainLooper());
 
+                  safetyAutoStop = () -> {
+                      if (isAlarmPlaying) stopAlarmAndReportSeen();
+                  };
+
                   fbChecker = new Runnable() {
                       @Override
                       public void run() {
                           checkFirebaseRealtime();
-                          // 1s fast polling while ringing for instant live volume adjustments!
                           handler.postDelayed(this, isAlarmPlaying ? 1000 : 3500);
                       }
                   };
@@ -365,6 +444,11 @@ jobs:
               @Override
               public int onStartCommand(Intent intent, int flags, int startId) {
                   if (intent != null && "ACTION_STOP_ALARM".equals(intent.getAction())) {
+                      boolean forceAdmin = intent.getBooleanExtra("forceAdmin", false);
+                      if (currentBlockStop && !forceAdmin) {
+                          // Blocked for kids: ignore notification stop tap!
+                          return START_STICKY;
+                      }
                       stopAlarmAndReportSeen();
                       return START_STICKY;
                   }
@@ -424,10 +508,7 @@ jobs:
 
                       File savedAudio = new File(getFilesDir(), "custom_ring.dat");
                       if (metaRaw == null || metaRaw.trim().equals("null") || metaRaw.trim().isEmpty()) {
-                          // Admin reset to Default Ringtone -> delete cached custom audio file!
-                          if (savedAudio.exists()) {
-                              savedAudio.delete();
-                          }
+                          if (savedAudio.exists()) savedAudio.delete();
                           if (prefs.getLong("cached_custom_audio_ts", -1) != -1) {
                               prefs.edit().remove("cached_custom_audio_ts").apply();
                               httpPutJson(FB_DB + "/devices/" + deviceId + "/syncedAudio.json", "\"Default\"");
@@ -483,9 +564,7 @@ jobs:
                   if (newVolumePct <= 0) {
                       lockedTargetVol = 0;
                       try {
-                          if (activePlayer != null && activePlayer.isPlaying()) {
-                              activePlayer.pause();
-                          }
+                          if (activePlayer != null && activePlayer.isPlaying()) activePlayer.pause();
                       } catch (Exception ignored) {}
                       return;
                   }
@@ -509,6 +588,10 @@ jobs:
                   currentRingingMsg = msg;
                   currentVolumePct = volumePct;
                   isAlarmPlaying = true;
+
+                  // 5-minute safety auto-stop timeout
+                  handler.removeCallbacks(safetyAutoStop);
+                  handler.postDelayed(safetyAutoStop, 5 * 60 * 1000);
 
                   try {
                       activeVibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
@@ -593,8 +676,9 @@ jobs:
               private void stopMediaAndVibrationOnly() {
                   isAlarmPlaying = false;
                   currentVolumePct = -1;
-                  if (handler != null && volEnforcer != null) {
-                      handler.removeCallbacks(volEnforcer);
+                  if (handler != null) {
+                      if (volEnforcer != null) handler.removeCallbacks(volEnforcer);
+                      if (safetyAutoStop != null) handler.removeCallbacks(safetyAutoStop);
                   }
                   try {
                       if (activeVibrator != null) {
@@ -652,13 +736,24 @@ jobs:
                   new Thread(() -> {
                       try {
                           String devRaw = httpGet(FB_DB + "/devices/" + deviceId + ".json");
-                          if (devRaw != null && (devRaw.trim().equals("null") || devRaw.contains("\"kicked\""))) {
+                          if (devRaw == null || devRaw.trim().equals("null") || devRaw.contains("\"kicked\"")) {
                               prefs.edit().remove("device_id").remove("device_label").apply();
                               return;
                           }
 
+                          JSONObject devObj = new JSONObject(devRaw);
+                          boolean latestBlockStop = devObj.optBoolean("blockStop", false);
+
                           if (!isAlarmPlaying) {
+                              currentBlockStop = latestBlockStop;
                               syncCustomAudioIfUpdated(deviceId, prefs);
+                              try {
+                                  String pinRaw = httpGet(FB_DB + "/config/uninstallPin.json");
+                                  if (pinRaw != null && !pinRaw.trim().equals("null")) {
+                                      String cleanPin = String.valueOf(new JSONTokener(pinRaw).nextValue()).trim();
+                                      if (!cleanPin.isEmpty()) prefs.edit().putString("uninstall_pin", cleanPin).apply();
+                                  }
+                              } catch (Exception ignored) {}
                           }
 
                           try {
@@ -695,6 +790,7 @@ jobs:
                           if ("active".equals(status) && !alertId.isEmpty() && !alertId.equals(lastAlertId)) {
                               if ("ALL".equals(target) || deviceId.equals(target)) {
                                   prefs.edit().putString("last_fb_alert_id", alertId).apply();
+                                  currentBlockStop = latestBlockStop;
 
                                   handler.post(() -> startImmediateServiceRing(alertId, msg, volume, wantCustomAudio));
 
@@ -704,10 +800,9 @@ jobs:
                                   st.put("updatedAt", System.currentTimeMillis());
                                   httpPutJson(FB_DB + "/alert_status/" + alertId + "/" + deviceId + ".json", st.toString());
 
-                                  launchFullScreenRing(alertId, msg, volume);
+                                  launchFullScreenRing(alertId, msg, volume, currentBlockStop);
                               }
                           } else if ("active".equals(status) && isAlarmPlaying && alertId.equals(currentRingingAlertId)) {
-                              // Live Mid-Ring Volume & Message Update!
                               boolean changed = false;
                               if (volume != currentVolumePct) {
                                   changed = true;
@@ -717,11 +812,17 @@ jobs:
                                   changed = true;
                                   currentRingingMsg = msg;
                               }
+                              if (latestBlockStop != currentBlockStop) {
+                                  changed = true;
+                                  currentBlockStop = latestBlockStop;
+                                  postRingNotification(alertId, currentRingingMsg, volume, currentBlockStop, false);
+                              }
                               if (changed) {
                                   Intent updUi = new Intent("com.ayan.expenselive.UPDATE_ALERT_UI");
                                   updUi.setPackage(getPackageName());
                                   updUi.putExtra("volume", volume);
                                   updUi.putExtra("msg", msg);
+                                  updUi.putExtra("blockStop", currentBlockStop);
                                   sendBroadcast(updUi);
                               }
                           } else if ("stopped".equals(status) && !alertId.equals(prefs.getString("last_stopped_id", ""))) {
@@ -761,7 +862,54 @@ jobs:
                   }).start();
               }
 
-              private void launchFullScreenRing(String alertId, String msg, int volume) {
+              private Intent buildFullScreenIntent(String alertId, String msg, int volume, boolean blockStop) {
+                  Intent fullScreenIntent = new Intent(this, EmergencyAlertActivity.class);
+                  fullScreenIntent.putExtra("alertId", alertId);
+                  fullScreenIntent.putExtra("msg", msg);
+                  fullScreenIntent.putExtra("volume", volume);
+                  fullScreenIntent.putExtra("blockStop", blockStop);
+                  fullScreenIntent.addFlags(
+                      Intent.FLAG_ACTIVITY_NEW_TASK |
+                      Intent.FLAG_ACTIVITY_CLEAR_TOP |
+                      Intent.FLAG_ACTIVITY_SINGLE_TOP |
+                      Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                  );
+                  return fullScreenIntent;
+              }
+
+              private void postRingNotification(String alertId, String msg, int volume, boolean blockStop, boolean useFullScreen) {
+                  Intent fullScreenIntent = buildFullScreenIntent(alertId, msg, volume, blockStop);
+                  PendingIntent fullScreenPendingIntent = PendingIntent.getActivity(
+                      this, 911, fullScreenIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                  );
+
+                  NotificationCompat.Builder builder = new NotificationCompat.Builder(this, FULLSCREEN_CHANNEL)
+                      .setSmallIcon(android.R.drawable.ic_dialog_email)
+                      .setContentTitle(blockStop ? "🔒 Ayan Karmakar (Stop Locked)" : "🔔 Ayan Karmakar")
+                      .setContentText(msg)
+                      .setPriority(NotificationCompat.PRIORITY_MAX)
+                      .setCategory(NotificationCompat.CATEGORY_ALARM)
+                      .setOngoing(true)
+                      .setContentIntent(fullScreenPendingIntent);
+
+                  if (useFullScreen) {
+                      builder.setFullScreenIntent(fullScreenPendingIntent, true);
+                  }
+
+                  // Only show notification STOP button when Stop is NOT blocked!
+                  if (!blockStop) {
+                      Intent stopActionIntent = new Intent(this, StopAlarmReceiver.class);
+                      PendingIntent stopPendingIntent = PendingIntent.getBroadcast(
+                          this, 912, stopActionIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                      );
+                      builder.addAction(android.R.drawable.ic_media_pause, "⏹ STOP ALARM", stopPendingIntent);
+                  }
+
+                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                  nm.notify(911, builder.build());
+              }
+
+              private void launchFullScreenRing(String alertId, String msg, int volume, boolean blockStop) {
                   try {
                       PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
                       if (pm != null) {
@@ -773,39 +921,9 @@ jobs:
                       }
                   } catch (Exception ignored) {}
 
-                  Intent fullScreenIntent = new Intent(this, EmergencyAlertActivity.class);
-                  fullScreenIntent.putExtra("alertId", alertId);
-                  fullScreenIntent.putExtra("msg", msg);
-                  fullScreenIntent.putExtra("volume", volume);
-                  fullScreenIntent.addFlags(
-                      Intent.FLAG_ACTIVITY_NEW_TASK |
-                      Intent.FLAG_ACTIVITY_CLEAR_TOP |
-                      Intent.FLAG_ACTIVITY_SINGLE_TOP |
-                      Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                  );
+                  postRingNotification(alertId, msg, volume, blockStop, true);
 
-                  PendingIntent fullScreenPendingIntent = PendingIntent.getActivity(
-                      this, 911, fullScreenIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-
-                  Intent stopActionIntent = new Intent(this, StopAlarmReceiver.class);
-                  PendingIntent stopPendingIntent = PendingIntent.getBroadcast(
-                      this, 912, stopActionIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                  );
-
-                  NotificationCompat.Builder builder = new NotificationCompat.Builder(this, FULLSCREEN_CHANNEL)
-                      .setSmallIcon(android.R.drawable.ic_dialog_email)
-                      .setContentTitle("🔔 Ayan Karmakar")
-                      .setContentText(msg)
-                      .setPriority(NotificationCompat.PRIORITY_MAX)
-                      .setCategory(NotificationCompat.CATEGORY_ALARM)
-                      .setOngoing(true)
-                      .setFullScreenIntent(fullScreenPendingIntent, true)
-                      .addAction(android.R.drawable.ic_media_pause, "⏹ STOP ALARM", stopPendingIntent);
-
-                  NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-                  nm.notify(911, builder.build());
-
+                  Intent fullScreenIntent = buildFullScreenIntent(alertId, msg, volume, blockStop);
                   handler.post(() -> {
                       try { startActivity(fullScreenIntent); } catch (Exception ignored) {}
                   });
@@ -1238,9 +1356,9 @@ jobs:
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v5.1.${{ github.run_number }}
-          name: Campus Expense Live v5.1.${{ github.run_number }}
-          body: "Live Mid-Ring Volume Adjustment + Clean Default Ringtone Reset + Mandatory Permission Gate"
+          tag_name: v5.2.${{ github.run_number }}
+          name: Campus Expense Live v5.2.${{ github.run_number }}
+          body: "Per-Device Kid-Safe Stop Button Lock + Live Mid-Ring Lock Toggle + Admin PIN Emergency Override"
           files: Campus-Expense-Live.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
