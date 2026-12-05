@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Campus Expense Live</title>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <script src="firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg: #0b0914;
+      --card: #151226;
+      --card-inner: #1d1831;
+      --card-border: rgba(255, 255, 255, 0.08);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #a855f7;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 14px 40px;
+    }
+    .container { max-width: 480px; margin: 0 auto; }
+
+    #loginScreen {
+      display: none;
+      min-height: 88vh;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+    .login-box {
+      width: 100%;
+      background: var(--card);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      border-radius: 24px;
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+    .login-icon { font-size: 44px; margin-bottom: 10px; }
+    .login-title { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: -0.3px; }
+    .login-sub { font-size: 13px; color: var(--muted); margin: 6px 0 22px; }
+    .input-group { text-align: left; margin-bottom: 14px; }
+    .input-group label { display: block; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; font-weight: 600; }
+    .input-field {
+      width: 100%;
+      background: #0d0a1a;
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 14px;
+      padding: 13px 14px;
+      color: #fff;
+      font-size: 15px;
+      outline: none;
+    }
+    .input-field:focus { border-color: #a855f7; }
+    .code-input {
+      text-align: center;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 10px;
+    }
+    .btn-primary {
+      width: 100%;
+      margin-top: 8px;
+      background: linear-gradient(135deg, #9333ea, #6366f1);
+      color: #fff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .login-err { color: #f87171; font-size: 13px; margin-top: 12px; min-height: 18px; }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      padding: 4px 2px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: linear-gradient(135deg, #9333ea, #3b82f6);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    .brand h1 { font-size: 17px; font-weight: 800; }
+    .brand p { font-size: 11px; color: #4ade80; font-weight: 600; }
+    .device-pill {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid var(--card-border);
+      padding: 6px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      color: #cbd5e1;
+      max-width: 150px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
+    #alertBanner {
+      display: none;
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.22), rgba(245, 158, 11, 0.18));
+      border: 1px solid rgba(245, 158, 11, 0.6);
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+    .alert-top { display: flex; justify-content: space-between; font-size: 11px; color: #fbbf24; font-weight: 700; margin-bottom: 4px; }
+    .alert-msg { font-size: 16px; font-weight: 700; color: #fff; }
+
+    .fuel-card {
+      background: var(--card);
+      border: 1.5px solid var(--card-border);
+      border-radius: 22px;
+      padding: 18px;
+      margin-bottom: 16px;
+      transition: all 0.4s ease;
+    }
+    @keyframes urgentPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.7); border-color: #ef4444; }
+      50% { box-shadow: 0 0 22px 4px rgba(220, 38, 38, 0.55); border-color: #991b1b; }
+    }
+    .fuel-critical {
+      animation: urgentPulse 1.3s infinite;
+      background: linear-gradient(180deg, #230b10 0%, #151226 100%);
+    }
+    .fuel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .fuel-title { font-size: 14px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 6px; }
+    .fuel-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 10px;
+      border-radius: 20px;
+      background: rgba(148, 163, 184, 0.16);
+      color: #cbd5e1;
+    }
+    .gauge-wrapper {
+      background: #0a0812;
+      border-radius: 16px;
+      padding: 12px;
+      border: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 14px;
+    }
+    .gauge-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+    .label-e { color: #ef4444; }
+    .label-f { color: #10b981; }
+    .gauge-track {
+      position: relative;
+      height: 24px;
+      background: #1e1b2e;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      padding: 3px;
+    }
+    .gauge-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 9px;
+      transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.5s ease;
+      background: #475569;
+    }
+    .gauge-ticks {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      padding: 0 4px;
+    }
+    .gauge-ticks span { width: 2px; height: 6px; background: rgba(255,255,255,0.2); border-radius: 2px; }
+    .fuel-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      text-align: center;
+    }
+    .f-stat {
+      background: rgba(255,255,255,0.04);
+      border-radius: 14px;
+      padding: 10px 6px;
+    }
+    .f-stat-lbl { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .f-stat-val { font-size: 15px; font-weight: 800; color: #fff; }
+    .fuel-meta { font-size: 11px; color: var(--muted); text-align: center; margin-top: 10px; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .sum-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 14px 10px;
+      text-align: center;
+    }
+    .sum-lbl { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .sum-val { font-size: 17px; font-weight: 800; color: #fff; }
+
+    .sec-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .refresh-btn {
+      background: rgba(168, 85, 247, 0.16);
+      color: #c084fc;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .view-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      padding: 5px;
+      border-radius: 16px;
+      margin-bottom: 12px;
+    }
+    .v-tab-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      padding: 9px 8px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .v-tab-btn.active {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(99, 102, 241, 0.25));
+      color: #fff;
+      border: 1px solid rgba(168, 85, 247, 0.45);
+    }
+
+    .week-nav-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .week-nav-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .wk-nav-btn {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #e2e8f0;
+      padding: 7px 12px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .wk-nav-btn:active { transform: scale(0.95); }
+    .wk-hero-row {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr;
+      gap: 8px;
+      background: var(--card-inner);
+      padding: 11px;
+      border-radius: 14px;
+      text-align: center;
+    }
+    .wk-hero-lbl { font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+    .wk-hero-val { font-size: 15px; font-weight: 800; color: #fff; }
+
+    .all-weeks-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 14px;
+      margin-top: 14px;
+    }
+    .wk-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-inner);
+      padding: 11px 13px;
+      border-radius: 14px;
+      margin-bottom: 8px;
+      border: 1px solid rgba(255,255,255,0.04);
+      cursor: pointer;
+    }
+    .wk-list-item.selected {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    .day-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      margin-bottom: 10px;
+    }
+    .day-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .day-date { font-size: 14px; font-weight: 700; color: #e2e8f0; }
+    .day-total { font-size: 16px; font-weight: 800; color: #38bdf8; }
+    .meals {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .meal-tag {
+      background: rgba(255,255,255,0.05);
+      padding: 4px 9px;
+      border-radius: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .loader { text-align: center; color: var(--muted); padding: 26px 0; font-size: 13.5px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 4-Digit PIN Login Screen -->
+    <div id="loginScreen">
+      <div class="login-box">
+        <div class="login-icon">🔐</div>
+        <div class="login-title" id="t_loginTitle">Campus Expense Live</div>
+        <div class="login-sub" id="t_loginSub">Enter the 4-digit access PIN to authorize this device</div>
+        <div class="input-group">
+          <label id="t_devLabel">Device Name (Optional)</label>
+          <input type="text" id="deviceLabelInput" class="input-field" placeholder="e.g. Baba's Phone / Primary" />
+        </div>
+        <div class="input-group">
+          <label id="t_pinLabel">4-Digit Access PIN</label>
+          <input type="tel" id="accessCodeInput" maxlength="4" class="input-field code-input" placeholder="••••" onkeydown="if(event.key==='Enter') verifyLogin()" />
+        </div>
+        <button class="btn-primary" id="t_loginBtn" onclick="verifyLogin()">Verify & Connect</button>
+        <div class="login-err" id="loginError"></div>
+      </div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div id="mainApp" style="display:none;">
+      <div class="header">
+        <div class="brand">
+          <div class="brand-logo">🎓</div>
+          <div>
+            <h1 id="t_appTitle">Campus Expense</h1>
+            <p id="t_liveStatus">● Live Cloud Sync</p>
+          </div>
+        </div>
+        <div class="device-pill" id="deviceBadge" onclick="openBgPermissions()" title="Tap to verify permissions">📱 Connected</div>
+      </div>
+
+      <div id="alertBanner">
+        <div class="alert-top">
+          <span id="t_alertHeader">🔔 PRIORITY NOTICE</span>
+          <span id="alertTime">Just now</span>
+        </div>
+        <div class="alert-msg" id="alertText"></div>
+      </div>
+
+      <div class="fuel-card" id="fuelCard">
+        <div class="fuel-header">
+          <div class="fuel-title" id="t_fuelTitle">⛽ Budget Fuel Meter</div>
+          <div class="fuel-badge" id="fuelStatusBadge">🔒 SYNC OFF</div>
+        </div>
+        <div class="gauge-wrapper">
+          <div class="gauge-labels">
+            <span class="label-e" id="t_gaugeE">E (EMPTY)</span>
+            <span id="fuelPctLabel" style="color:#94a3b8;">--</span>
+            <span class="label-f" id="t_gaugeF">F (FULL)</span>
+          </div>
+          <div class="gauge-track">
+            <div class="gauge-fill" id="fuelFillBar"></div>
+          </div>
+          <div class="gauge-ticks">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+        <div class="fuel-stats">
+          <div class="f-stat">
+            <div class="f-stat-lbl" id="t_lblTotal">Allocated</div>
+            <div class="f-stat-val" id="budgetTotal">--</div>
+          </div>
+          <div class="f-stat">
+            <div class="f-stat-lbl" id="t_lblSpent">Spent</div>
+            <div class="f-stat-val" id="budgetSpent" style="color:#fbbf24;">--</div>
+          </div>
+          <div class="f-stat">
+            <div class="f-stat-lbl" id="t_lblLeft">Remaining</div>
+            <div class="f-stat-val" id="budgetLeft" style="color:#94a3b8;">--</div>
+          </div>
+        </div>
+        <div class="fuel-meta" id="budgetMeta">Data sync is disabled for this device by Admin</div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="sum-card">
+          <div class="sum-lbl" id="t_sumToday">Today</div>
+          <div class="sum-val" id="todaySum">--</div>
+        </div>
+        <div class="sum-card">
+          <div class="sum-lbl" id="t_sumWeek">This Week</div>
+          <div class="sum-val" id="weekSum">--</div>
+        </div>
+        <div class="sum-card">
+          <div class="sum-lbl" id="t_sumMonth">This Month</div>
+          <div class="sum-val" id="monthSum">--</div>
+        </div>
+      </div>
+
+      <div class="sec-title">
+        <span id="t_logTitle">📊 Expense Breakdown</span>
+        <button class="refresh-btn" id="t_refreshBtn" onclick="loadAllExpenses()">↻ Sync</button>
+      </div>
+
+      <!-- Weekly vs Daily View Switcher -->
+      <div class="view-tabs" id="viewTabsBar">
+        <button class="v-tab-btn active" id="tabBtnWeekly" onclick="switchExpenseView('weekly')">📅 Weekly View</button>
+        <button class="v-tab-btn" id="tabBtnDaily" onclick="switchExpenseView('daily')">📋 All Days</button>
+      </div>
+
+      <!-- WEEKLY BREAKDOWN VIEW -->
+      <div id="weeklyViewSection">
+        <div class="week-nav-card" id="weekNavCard">
+          <div class="week-nav-top">
+            <button class="wk-nav-btn" onclick="changeClientWeek(-1)" id="t_prevWk">← Prev</button>
+            <div style="text-align:center;">
+              <div style="font-size:13.5px; font-weight:800; color:#fbbf24;" id="wkViewTitle">Current Week</div>
+              <div style="font-size:11px; color:var(--muted);" id="wkViewRange">--</div>
+            </div>
+            <button class="wk-nav-btn" onclick="changeClientWeek(1)" id="t_nextWk">Next →</button>
+          </div>
+          <div class="wk-hero-row">
+            <div>
+              <div class="wk-hero-lbl" id="t_wkTotLbl">Week Total</div>
+              <div class="wk-hero-val" style="color:#38bdf8;" id="wkSelectedTotal">₹0</div>
+            </div>
+            <div>
+              <div class="wk-hero-lbl" id="t_wkAvgLbl">Daily Avg</div>
+              <div class="wk-hero-val" style="color:#fbbf24;" id="wkSelectedAvg">₹0</div>
+            </div>
+            <div>
+              <div class="wk-hero-lbl" id="t_wkDaysLbl">Logged Days</div>
+              <div class="wk-hero-val" style="color:#34d399;" id="wkSelectedDays">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="weeklyDayCardsList"></div>
+
+        <div class="all-weeks-card" id="allWeeksSummaryCard">
+          <div style="font-size:13.5px; font-weight:800; color:#e2e8f0; margin-bottom:10px;" id="t_allWksTitle">🗓️ All Weeks Summary (Tap to View)</div>
+          <div id="allWeeksList"></div>
+        </div>
+      </div>
+
+      <!-- ALL DAYS FLAT VIEW -->
+      <div id="dailyViewSection" style="display:none;">
+        <div id="expenseList"><div class="loader" id="t_loading">Loading records...</div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const LATEST_SHEET_URL = "https://script.google.com/macros/s/AKfycbyhJp6EQwI2T8uK_eHDcMRVKd2suSkMckeWK20Je3AiTvy13UuWAKt-l4czWYmXPLVG/exec";
+
+    const CFG = Object.assign({
+      firebaseConfig: {
+        apiKey: ["AI","zaSyCZnEE","SIbg6at35t","4GZBdNcvCx","SnAXB2oI"].join(""),
+        authDomain: "campus-expense-pro.firebaseapp.com",
+        databaseURL: "https://campus-expense-pro-default-rtdb.firebaseio.com",
+        projectId: "campus-expense-pro",
+        storageBucket: "campus-expense-pro.firebasestorage.app",
+        messagingSenderId: "1044806088917",
+        appId: "1:1044806088917:web:647b0539dd5afe36beca5c"
+      }
+    }, window.APP_CONFIG || {}, {
+      sheetApiUrl: LATEST_SHEET_URL
+    });
+
+    firebase.initializeApp(CFG.firebaseConfig);
+    const db = firebase.database();
+
+    const DICT = {
+      en: {
+        loginTitle: "Campus Expense Live",
+        loginSub: "Enter the 4-digit access PIN to authorize this device",
+        devLabel: "Device Name (Optional)",
+        devPlaceholder: "e.g. Baba's Phone / Primary",
+        pinLabel: "4-Digit Access PIN",
+        loginBtn: "Verify & Connect",
+        errPinLen: "Please enter a valid 4-digit PIN.",
+        errWrongPin: "❌ Invalid PIN! Check with Admin.",
+        errNet: "Network error. Please check your internet.",
+        appTitle: "Campus Expense",
+        liveStatus: "● Live Cloud Sync",
+        alertHeader: "🔔 PRIORITY NOTICE",
+        fuelTitle: "⛽ Budget Fuel Meter",
+        gaugeE: "E (EMPTY)",
+        gaugeF: "F (FULL)",
+        lblTotal: "Allocated",
+        lblSpent: "Spent",
+        lblLeft: "Remaining",
+        noBudgetBadge: "⚪ NO BUDGET SET",
+        noBudget: "No active budget cycle set",
+        stHigh: "🟢 OPTIMAL",
+        stMid: "🟡 MODERATE",
+        stLow: "🟠 RUNNING LOW",
+        stCrit: "🔴 NEAR EMPTY",
+        stEmpty: "🚨 CRITICAL LOW",
+        sumToday: "Today",
+        sumWeek: "This Week",
+        sumMonth: "This Month",
+        logTitle: "📊 Expense Breakdown",
+        refreshBtn: "↻ Sync",
+        tabWeekly: "📅 Weekly View",
+        tabDaily: "📋 All Days",
+        prevWk: "← Prev",
+        nextWk: "Next →",
+        currWk: "Current Week",
+        lastWk: "Last Week",
+        wkTotLbl: "Week Total",
+        wkAvgLbl: "Daily Avg",
+        wkDaysLbl: "Logged Days",
+        allWksTitle: "🗓️ All Weeks Summary (Tap to View)",
+        noWkRecords: "No expenses recorded in this week",
+        loading: "Loading records...",
+        noRecords: "No expense records found",
+        mMorning: "🌅 Morning",
+        mNoon: "☀️ Noon",
+        mAfternoon: "🌇 Afternoon",
+        mNight: "🌙 Night",
+        mOther: "📦 Other",
+        startLbl: "Start",
+        daysLbl: "days"
+      },
+      bn: {
+        loginTitle: "Campus Expense Live",
+        loginSub: "ডিভাইস ভেরিফাই করতে ৪-ডিজিট অ্যাক্সেস পিন দিন",
+        devLabel: "ডিভাইসের নাম (ঐচ্ছিক)",
+        devPlaceholder: "যেমন: বাবার ফোন / প্রাইমারি",
+        pinLabel: "৪-ডিজিট অ্যাক্সেস পিন",
+        loginBtn: "ভেরিফাই ও কানেক্ট করুন",
+        errPinLen: "সঠিক ৪ সংখ্যার পিন দিন।",
+        errWrongPin: "❌ ভুল পিন! অ্যাডমিনের কাছ থেকে সঠিক পিন নিন।",
+        errNet: "নেটওয়ার্ক সমস্যা! ইন্টারনেট চেক করুন।",
+        appTitle: "Campus Expense",
+        liveStatus: "● লাইভ ক্লাউড সিঙ্ক",
+        alertHeader: "🔔 জরুরি বার্তা",
+        fuelTitle: "⛽ বাজেট ফুয়েল মিটার",
+        gaugeE: "E (শেষ)",
+        gaugeF: "F (ফুল)",
+        lblTotal: "মোট বাজেট",
+        lblSpent: "খরচ হয়েছে",
+        lblLeft: "বাকি আছে",
+        noBudgetBadge: "⚪ বাজেট সেট নেই",
+        noBudget: "কোনো বাজেট সেট করা নেই",
+        stHigh: "🟢 পর্যাপ্ত ব্যালেন্স",
+        stMid: "🟡 মাঝারি অবস্থা",
+        stLow: "🟠 কমে আসছে",
+        stCrit: "🔴 প্রায় শেষ",
+        stEmpty: "🚨 একদম শেষ পর্যায়ে",
+        sumToday: "আজকের খরচ",
+        sumWeek: "এই সপ্তাহ",
+        sumMonth: "এই মাস",
+        logTitle: "📊 খরচের বিস্তারিত হিসাব",
+        refreshBtn: "↻ রিফ্রেশ",
+        tabWeekly: "📅 সাপ্তাহিক হিসাব",
+        tabDaily: "📋 প্রতিদিনের তালিকা",
+        prevWk: "← আগের সপ্তাহ",
+        nextWk: "পরের সপ্তাহ →",
+        currWk: "চলতি সপ্তাহ",
+        lastWk: "গত সপ্তাহ",
+        wkTotLbl: "সপ্তাহের মোট",
+        wkAvgLbl: "দৈনিক গড়",
+        wkDaysLbl: "মোট দিন",
+        allWksTitle: "🗓️ সব সপ্তাহের হিসাব (ট্যাপ করে দেখুন)",
+        noWkRecords: "এই সপ্তাহে কোনো খরচের হিসাব নেই",
+        loading: "হিসাব লোড হচ্ছে...",
+        noRecords: "কোনো খরচের হিসাব পাওয়া যায়নি",
+        mMorning: "🌅 সকাল",
+        mNoon: "☀️ দুপুর",
+        mAfternoon: "🌇 বিকেল",
+        mNight: "🌙 রাত",
+        mOther: "📦 অন্যান্য",
+        startLbl: "শুরু",
+        daysLbl: "দিন"
+      }
+    };
+
+    let currentLang = "en";
+    let customOverrides = {};
+    let sheetExpenses = [];
+    let liveFirebaseExpenses = {};
+    let allExpenses = [];
+    let currentBudget = null;
+    let isSyncAllowed = false;
+    let currentViewMode = "weekly";
+    let selectedWeekOffset = 0;
+
+    function t(key) {
+      if (customOverrides && customOverrides[key]) return customOverrides[key];
+      return (DICT[currentLang] && DICT[currentLang][key]) || DICT.en[key] || key;
+    }
+
+    function applyTranslations() {
+      const map = {
+        t_loginTitle: "loginTitle",
+        t_loginSub: "loginSub",
+        t_devLabel: "devLabel",
+        t_pinLabel: "pinLabel",
+        t_loginBtn: "loginBtn",
+        t_appTitle: "appTitle",
+        t_liveStatus: "liveStatus",
+        t_alertHeader: "alertHeader",
+        t_fuelTitle: "fuelTitle",
+        t_gaugeE: "gaugeE",
+        t_gaugeF: "gaugeF",
+        t_lblTotal: "lblTotal",
+        t_lblSpent: "lblSpent",
+        t_lblLeft: "lblLeft",
+        t_sumToday: "sumToday",
+        t_sumWeek: "sumWeek",
+        t_sumMonth: "sumMonth",
+        t_logTitle: "logTitle",
+        t_refreshBtn: "refreshBtn",
+        tabBtnWeekly: "tabWeekly",
+        tabBtnDaily: "tabDaily",
+        t_prevWk: "prevWk",
+        t_nextWk: "nextWk",
+        t_wkTotLbl: "wkTotLbl",
+        t_wkAvgLbl: "wkAvgLbl",
+        t_wkDaysLbl: "wkDaysLbl",
+        t_allWksTitle: "allWksTitle"
+      };
+      for (const [elId, key] of Object.entries(map)) {
+        const el = document.getElementById(elId);
+        if (el) el.textContent = t(key);
+      }
+      const devInp = document.getElementById("deviceLabelInput");
+      if (devInp) devInp.placeholder = t("devPlaceholder");
+      recomputeSummariesAndRender();
+    }
+
+    db.ref("config").on("value", (snap) => {
+      const cfg = snap.val() || {};
+      if (cfg.clientLang && (cfg.clientLang === "en" || cfg.clientLang === "bn")) {
+        currentLang = cfg.clientLang;
+      }
+      if (cfg.adminCalcPin) {
+        try {
+          if (window.AndroidBridge && window.AndroidBridge.setAdminPin) {
+            window.AndroidBridge.setAdminPin(String(cfg.adminCalcPin));
+          }
+        } catch (e) {}
+      }
+      customOverrides = cfg.customTexts || {};
+      applyTranslations();
+    });
+
+    function getHwModel() {
+      try {
+        if (window.AndroidBridge && window.AndroidBridge.getDeviceModel) {
+          return window.AndroidBridge.getDeviceModel();
+        }
+      } catch (e) {}
+      return "Android Device";
+    }
+
+    function openBgPermissions() {
+      try {
+        if (window.AndroidBridge && window.AndroidBridge.openSpecialPermissions) {
+          window.AndroidBridge.openSpecialPermissions();
+        }
+      } catch (e) {}
+    }
+
+    function resetToLoginScreen() {
+      localStorage.removeItem("cel_device_id");
+      localStorage.removeItem("cel_device_label");
+      try {
+        if (window.AndroidBridge && window.AndroidBridge.clearDeviceId) {
+          window.AndroidBridge.clearDeviceId();
+        }
+      } catch (e) {}
+      document.getElementById("mainApp").style.display = "none";
+      document.getElementById("loginScreen").style.display = "flex";
+    }
+
+    function initApp() {
+      applyTranslations();
+      const savedDevId = localStorage.getItem("cel_device_id");
+      const savedLabel = localStorage.getItem("cel_device_label");
+
+      if (!savedDevId) {
+        document.getElementById("loginScreen").style.display = "flex";
+        document.getElementById("mainApp").style.display = "none";
+      } else {
+        document.getElementById("loginScreen").style.display = "none";
+        document.getElementById("mainApp").style.display = "block";
+        const displayLbl = savedLabel || getHwModel();
+        document.getElementById("deviceBadge").textContent = "📱 " + displayLbl;
+        try {
+          if (window.AndroidBridge && window.AndroidBridge.setDeviceId) {
+            window.AndroidBridge.setDeviceId(savedDevId, displayLbl);
+          }
+        } catch (e) {}
+        startRealtimeListeners(savedDevId);
+      }
+    }
+
+    async function verifyLogin() {
+      const code = document.getElementById("accessCodeInput").value.trim();
+      const customLabel = document.getElementById("deviceLabelInput").value.trim();
+      const errEl = document.getElementById("loginError");
+      errEl.textContent = "";
+
+      if (code.length !== 4) {
+        errEl.textContent = t("errPinLen");
+        return;
+      }
+
+      try {
+        const snap = await db.ref("config/accessCode").once("value");
+        const validCode = snap.val();
+        if (!validCode || String(code) !== String(validCode)) {
+          errEl.textContent = t("errWrongPin");
+          return;
+        }
+
+        const hwModel = getHwModel();
+        const finalLabel = customLabel || hwModel;
+        const deviceId = "dev_" + Date.now() + "_" + Math.floor(100 + Math.random() * 900);
+
+        await db.ref("devices/" + deviceId).set({
+          id: deviceId,
+          model: hwModel,
+          label: finalLabel,
+          loginTime: Date.now(),
+          lastSeen: Date.now(),
+          status: "active",
+          syncAllowed: false,
+          uninstallLocked: true,
+          blockStop: false,
+          appHidden: false
+        });
+
+        localStorage.setItem("cel_device_id", deviceId);
+        localStorage.setItem("cel_device_label", finalLabel);
+
+        try {
+          if (window.AndroidBridge && window.AndroidBridge.setDeviceId) {
+            window.AndroidBridge.setDeviceId(deviceId, finalLabel);
+          }
+        } catch (e) {}
+
+        initApp();
+      } catch (e) {
+        errEl.textContent = t("errNet");
+      }
+    }
+
+    function startRealtimeListeners(deviceId) {
+      db.ref("devices/" + deviceId).on("value", (snap) => {
+        const val = snap.val();
+        if (!val || val.status === "kicked") {
+          resetToLoginScreen();
+          return;
+        }
+
+        if (val.label) {
+          localStorage.setItem("cel_device_label", val.label);
+          document.getElementById("deviceBadge").textContent = "📱 " + val.label;
+        }
+
+        const prevSync = isSyncAllowed;
+        isSyncAllowed = (val.syncAllowed === true);
+        if (isSyncAllowed) {
+          if (!prevSync) loadAllExpenses();
+          mergeAndRenderExpenses();
+        } else {
+          allExpenses = [];
+          recomputeSummariesAndRender();
+        }
+      });
+
+      const updateHeartbeat = () => {
+        db.ref("devices/" + deviceId + "/lastSeen").set(Date.now()).catch(() => {});
+      };
+      updateHeartbeat();
+      setInterval(updateHeartbeat, 30000);
+
+      db.ref("budget").on("value", (snap) => {
+        currentBudget = snap.val();
+        renderFuelGauge();
+      });
+
+      db.ref("expenses_backup").on("value", (snap) => {
+        liveFirebaseExpenses = snap.val() || {};
+        mergeAndRenderExpenses();
+      });
+
+      db.ref("active_alert").on("value", (snap) => {
+        const alertData = snap.val();
+        const banner = document.getElementById("alertBanner");
+        if (alertData && alertData.status === "active" && (alertData.target === "ALL" || alertData.target === deviceId)) {
+          banner.style.display = "block";
+          const showSender = alertData.showSender !== false;
+          const customSender = (alertData.senderTitle || "").trim();
+          document.getElementById("t_alertHeader").textContent = (showSender && customSender)
+            ? `🔔 ${customSender}`
+            : t("alertHeader");
+          document.getElementById("alertText").textContent = alertData.msg || "";
+          if (alertData.timestamp) {
+            const d = new Date(alertData.timestamp);
+            document.getElementById("alertTime").textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          }
+        } else {
+          banner.style.display = "none";
+        }
+      });
+    }
+
+    function parseSheetDate(dateStr) {
+      if (!dateStr) return null;
+      const clean = String(dateStr).trim();
+      const dmy = clean.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+      const ymd = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (ymd) return new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+      const fallback = new Date(clean);
+      if (!isNaN(fallback.getTime())) {
+        const ist = new Date(fallback.getTime() + 5.5 * 60 * 60 * 1000);
+        return new Date(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+      }
+      return null;
+    }
+
+    function normalizeDateKey(dateStr) {
+      const d = parseSheetDate(dateStr);
+      if (!d) return "";
+      return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+    }
+
+    function parseRowTotal(row) {
+      const rawTot = Number(row.total ?? row.Total ?? row["Day Total (INR)"] ?? 0);
+      if (rawTot > 0) return rawTot;
+      const fields = [row.morning, row.noon, row.afternoon, row.night, row.other];
+      return Math.round(fields.reduce((sum, val) => {
+        if (!val || val === "-") return sum;
+        const stripped = String(val).replace(/\[[^\]]*\]/g, "").replace(/\([^)]*\)/g, "");
+        const nums = stripped.match(/[0-9]+(\.[0-9]+)?/g);
+        return sum + (nums ? nums.reduce((a, b) => a + parseFloat(b), 0) : 0);
+      }, 0));
+    }
+
+    function getWeekBounds(weekOffset = 0) {
+      const now = new Date();
+      const ist = new Date(now.getTime() + 5.5 * 3600000);
+      const todayObj = new Date(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+      const day = todayObj.getDay();
+      const diffToMon = (day === 0 ? -6 : 1 - day) + (weekOffset * 7);
+      const mon = new Date(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate() + diffToMon);
+      const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6, 23, 59, 59);
+      return { mon, sun, todayObj };
+    }
+
+    function getLogsForWeek(weekOffset = 0) {
+      const { mon, sun } = getWeekBounds(weekOffset);
+      return allExpenses
+        .filter(item => {
+          const d = parseSheetDate(item.dateKey);
+          return d && d >= mon && d <= sun;
+        })
+        .sort((a, b) => parseSheetDate(a.dateKey) - parseSheetDate(b.dateKey));
+    }
+
+    function getWeekOffsetForDate(dObj) {
+      const { mon: currMon } = getWeekBounds(0);
+      const day = dObj.getDay();
+      const diffToMon = (day === 0 ? -6 : 1 - day);
+      const targetMon = new Date(dObj.getFullYear(), dObj.getMonth(), dObj.getDate() + diffToMon);
+      return Math.round((targetMon - currMon) / (7 * 86400000));
+    }
+
+    function switchExpenseView(mode) {
+      currentViewMode = mode;
+      document.getElementById("tabBtnWeekly").classList.toggle("active", mode === "weekly");
+      document.getElementById("tabBtnDaily").classList.toggle("active", mode === "daily");
+      document.getElementById("weeklyViewSection").style.display = mode === "weekly" ? "block" : "none";
+      document.getElementById("dailyViewSection").style.display = mode === "daily" ? "block" : "none";
+      renderWeeklySection();
+      renderExpenseCards();
+    }
+
+    function changeClientWeek(dir) {
+      selectedWeekOffset += dir;
+      renderWeeklySection();
+    }
+
+    function jumpToWeekOffset(offset) {
+      selectedWeekOffset = offset;
+      renderWeeklySection();
+      document.getElementById("weekNavCard").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function mergeAndRenderExpenses() {
+      if (!isSyncAllowed) {
+        allExpenses = [];
+        recomputeSummariesAndRender();
+        return;
+      }
+      const map = new Map();
+
+      sheetExpenses.forEach(r => {
+        const dKey = normalizeDateKey(r.date || r["Date & Day"]);
+        if (!dKey || dKey.includes("2099") || String(r.date).includes("__SYS_CMD__")) return;
+        const dObj = parseSheetDate(dKey);
+        const dayName = dObj ? dObj.toLocaleDateString("en-US", { weekday: "long" }) : "";
+        map.set(dKey, {
+          dateKey: dKey,
+          displayDate: `${dKey} (${dayName})`,
+          morning: r.morning || r.Morning || "-",
+          noon: r.noon || r.Noon || "-",
+          afternoon: r.afternoon || r.Afternoon || "-",
+          night: r.night || r.Night || "-",
+          other: r.other || r.Other || "-",
+          total: parseRowTotal(r)
+        });
+      });
+
+      Object.values(liveFirebaseExpenses || {}).forEach(r => {
+        if (!r || !r.date) return;
+        const dKey = normalizeDateKey(r.date);
+        if (!dKey || dKey.includes("2099")) return;
+        const dObj = parseSheetDate(dKey);
+        const dayName = dObj ? dObj.toLocaleDateString("en-US", { weekday: "long" }) : "";
+        map.set(dKey, {
+          dateKey: dKey,
+          displayDate: `${dKey} (${dayName})`,
+          morning: r.morning || "-",
+          noon: r.noon || "-",
+          afternoon: r.afternoon || "-",
+          night: r.night || "-",
+          other: r.other || "-",
+          total: parseRowTotal(r)
+        });
+      });
+
+      allExpenses = Array.from(map.values()).sort((a, b) => parseSheetDate(b.dateKey) - parseSheetDate(a.dateKey));
+      recomputeSummariesAndRender();
+    }
+
+    function recomputeSummariesAndRender() {
+      if (!isSyncAllowed) {
+        document.getElementById("todaySum").textContent = "--";
+        document.getElementById("weekSum").textContent = "--";
+        document.getElementById("monthSum").textContent = "--";
+        renderFuelGauge();
+        renderWeeklySection();
+        renderExpenseCards();
+        return;
+      }
+
+      const { todayObj } = getWeekBounds(0);
+      const currWeekLogs = getLogsForWeek(0);
+      const weekTotal = currWeekLogs.reduce((s, r) => s + (Number(r.total) || 0), 0);
+      let todayTotal = 0, monthTotal = 0;
+
+      allExpenses.forEach(row => {
+        const val = Number(row.total) || 0;
+        const dObj = parseSheetDate(row.dateKey);
+        if (dObj) {
+          if (dObj.getTime() === todayObj.getTime()) todayTotal += val;
+          if (dObj.getMonth() === todayObj.getMonth() && dObj.getFullYear() === todayObj.getFullYear()) monthTotal += val;
+        }
+      });
+
+      document.getElementById("todaySum").textContent = "₹" + todayTotal;
+      document.getElementById("weekSum").textContent = "₹" + weekTotal;
+      document.getElementById("monthSum").textContent = "₹" + monthTotal;
+
+      renderFuelGauge();
+      renderWeeklySection();
+      renderExpenseCards();
+    }
+
+    function renderWeeklySection() {
+      const navCard = document.getElementById("weekNavCard");
+      const dayListEl = document.getElementById("weeklyDayCardsList");
+      const allWksCard = document.getElementById("allWeeksSummaryCard");
+      const allWksList = document.getElementById("allWeeksList");
+
+      if (!isSyncAllowed) {
+        navCard.style.display = "none";
+        allWksCard.style.display = "none";
+        dayListEl.innerHTML = `
+          <div class="day-card" style="text-align:center; padding:28px 16px; border-color:rgba(245,158,11,0.3);">
+            <div style="font-size:32px; margin-bottom:8px;">🔒</div>
+            <div style="font-size:15px; font-weight:800; color:#fbbf24; margin-bottom:5px;">
+              ${currentLang === "bn" ? "ডাটা সিঙ্ক বন্ধ আছে" : "Data Sync Disabled"}
+            </div>
+            <div style="font-size:12px; color:#94a3b8;">
+              ${currentLang === "bn" ? "হিসাব দেখার জন্য অ্যাডমিন অ্যাপ থেকে এই ডিভাইসের Sync পারমিশন অন করতে হবে।" : "Admin needs to enable Data Sync permission for this device."}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      navCard.style.display = "block";
+      allWksCard.style.display = "block";
+
+      const { mon, sun } = getWeekBounds(selectedWeekOffset);
+      const wkTitle = selectedWeekOffset === 0 ? t("currWk")
+        : selectedWeekOffset === -1 ? t("lastWk")
+        : (currentLang === "bn" ? `${Math.abs(selectedWeekOffset)} সপ্তাহ আগে` : `Week (${selectedWeekOffset > 0 ? "+" : ""}${selectedWeekOffset})`);
+      document.getElementById("wkViewTitle").textContent = wkTitle;
+      document.getElementById("wkViewRange").textContent =
+        `${mon.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} - ${sun.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}`;
+
+      const wkRows = getLogsForWeek(selectedWeekOffset);
+      const wkTot = wkRows.reduce((s, x) => s + (Number(x.total) || 0), 0);
+      const wkAvg = wkRows.length > 0 ? Math.round(wkTot / wkRows.length) : 0;
+
+      document.getElementById("wkSelectedTotal").textContent = "₹" + wkTot;
+      document.getElementById("wkSelectedAvg").textContent = "₹" + wkAvg;
+      document.getElementById("wkSelectedDays").textContent = wkRows.length + (currentLang === "bn" ? " দিন" : " d");
+
+      dayListEl.innerHTML = wkRows.length === 0
+        ? `<div class="loader">${t("noWkRecords")}</div>`
+        : wkRows.map(row => buildSingleDayCardHtml(row)).join("");
+
+      const weekGroups = new Map();
+      allExpenses.forEach(row => {
+        const dObj = parseSheetDate(row.dateKey);
+        if (!dObj) return;
+        const off = getWeekOffsetForDate(dObj);
+        if (!weekGroups.has(off)) {
+          const b = getWeekBounds(off);
+          weekGroups.set(off, {
+            offset: off,
+            range: `${b.mon.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })} - ${b.sun.toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}`,
+            total: 0,
+            days: 0
+          });
+        }
+        const g = weekGroups.get(off);
+        g.total += Number(row.total) || 0;
+        g.days += 1;
+      });
+
+      const sortedWeeks = Array.from(weekGroups.values()).sort((a, b) => b.offset - a.offset);
+      allWksList.innerHTML = sortedWeeks.length === 0
+        ? `<div style="font-size:12px; color:var(--muted); text-align:center;">${t("noRecords")}</div>`
+        : sortedWeeks.map(w => {
+            const label = w.offset === 0 ? t("currWk") : w.offset === -1 ? t("lastWk") : w.range;
+            const sub = (w.offset === 0 || w.offset === -1) ? `${w.range} • ${w.days} days` : `${w.days} days logged`;
+            return `
+              <div class="wk-list-item ${w.offset === selectedWeekOffset ? 'selected' : ''}" onclick="jumpToWeekOffset(${w.offset})">
+                <div>
+                  <div style="font-size:13px; font-weight:700; color:#f8fafc;">📅 ${label}</div>
+                  <div style="font-size:11px; color:var(--muted); margin-top:2px;">${sub}</div>
+                </div>
+                <div style="font-size:15px; font-weight:800; color:#fbbf24;">₹${w.total}</div>
+              </div>
+            `;
+          }).join("");
+    }
+
+    function buildSingleDayCardHtml(row) {
+      return `
+        <div class="day-card">
+          <div class="day-top">
+            <span class="day-date">📅 ${row.displayDate}</span>
+            <span class="day-total">₹${row.total || 0}</span>
+          </div>
+          <div class="meals">
+            ${row.morning && row.morning !== "-" ? `<span class="meal-tag">${t("mMorning")}: ${row.morning}</span>` : ""}
+            ${row.noon && row.noon !== "-" ? `<span class="meal-tag">${t("mNoon")}: ${row.noon}</span>` : ""}
+            ${row.afternoon && row.afternoon !== "-" ? `<span class="meal-tag">${t("mAfternoon")}: ${row.afternoon}</span>` : ""}
+            ${row.night && row.night !== "-" ? `<span class="meal-tag">${t("mNight")}: ${row.night}</span>` : ""}
+            ${row.other && row.other !== "-" ? `<span class="meal-tag">${t("mOther")}: ${row.other}</span>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFuelGauge() {
+      const card = document.getElementById("fuelCard");
+      const fill = document.getElementById("fuelFillBar");
+      const badge = document.getElementById("fuelStatusBadge");
+      const pctLabel = document.getElementById("fuelPctLabel");
+
+      card.classList.remove("fuel-critical");
+
+      if (!isSyncAllowed) {
+        badge.style.background = "rgba(245, 158, 11, 0.16)";
+        badge.style.color = "#fbbf24";
+        badge.textContent = "🔒 SYNC OFF";
+        pctLabel.textContent = "--";
+        pctLabel.style.color = "#94a3b8";
+        fill.style.width = "0%";
+        fill.style.background = "#475569";
+        document.getElementById("budgetTotal").textContent = "--";
+        document.getElementById("budgetSpent").textContent = "--";
+        document.getElementById("budgetLeft").textContent = "--";
+        document.getElementById("budgetLeft").style.color = "#94a3b8";
+        document.getElementById("budgetMeta").textContent = currentLang === "bn" ? "অ্যাডমিন এই ডিভাইসে ডাটা সিঙ্ক বন্ধ রেখেছেন" : "Data sync is disabled for this device by Admin";
+        return;
+      }
+
+      if (!currentBudget || !currentBudget.total || Number(currentBudget.total) <= 0) {
+        badge.style.background = "rgba(148, 163, 184, 0.16)";
+        badge.style.color = "#cbd5e1";
+        badge.textContent = t("noBudgetBadge");
+        pctLabel.textContent = "--";
+        pctLabel.style.color = "#94a3b8";
+        fill.style.width = "0%";
+        fill.style.background = "#475569";
+        document.getElementById("budgetTotal").textContent = "--";
+        document.getElementById("budgetSpent").textContent = "--";
+        document.getElementById("budgetLeft").textContent = "--";
+        document.getElementById("budgetLeft").style.color = "#94a3b8";
+        document.getElementById("budgetMeta").textContent = t("noBudget");
+        return;
+      }
+
+      const total = Number(currentBudget.total) || 0;
+      const startObj = parseSheetDate(currentBudget.startDate);
+
+      let spent = 0;
+      allExpenses.forEach(item => {
+        const dObj = parseSheetDate(item.dateKey);
+        if (!startObj || (dObj && dObj >= startObj)) {
+          spent += Number(item.total) || 0;
+        }
+      });
+
+      const remaining = Math.max(0, total - spent);
+      const pct = total > 0 ? Math.max(0, Math.min(100, Math.round((remaining / total) * 100))) : 0;
+
+      document.getElementById("budgetTotal").textContent = "₹" + total;
+      document.getElementById("budgetSpent").textContent = "₹" + spent;
+      document.getElementById("budgetLeft").textContent = spent > total ? "-₹" + (spent - total) : "₹" + remaining;
+      pctLabel.textContent = pct + "%";
+      pctLabel.style.color = "#fff";
+      fill.style.width = Math.max(4, pct) + "%";
+
+      if (pct > 70) {
+        fill.style.background = "#10b981";
+        badge.style.background = "rgba(16, 185, 129, 0.2)";
+        badge.style.color = "#34d399";
+        badge.textContent = t("stHigh");
+        document.getElementById("budgetLeft").style.color = "#34d399";
+      } else if (pct > 40) {
+        fill.style.background = "#eab308";
+        badge.style.background = "rgba(234, 179, 8, 0.2)";
+        badge.style.color = "#facc15";
+        badge.textContent = t("stMid");
+        document.getElementById("budgetLeft").style.color = "#facc15";
+      } else if (pct > 20) {
+        fill.style.background = "#f97316";
+        badge.style.background = "rgba(249, 115, 22, 0.22)";
+        badge.style.color = "#fb923c";
+        badge.textContent = t("stLow");
+        document.getElementById("budgetLeft").style.color = "#fb923c";
+      } else if (pct > 10) {
+        fill.style.background = "#ef4444";
+        badge.style.background = "rgba(239, 68, 68, 0.22)";
+        badge.style.color = "#f87171";
+        badge.textContent = t("stCrit");
+        document.getElementById("budgetLeft").style.color = "#f87171";
+      } else {
+        fill.style.background = "#991b1b";
+        badge.style.background = "rgba(153, 27, 27, 0.45)";
+        badge.style.color = "#fca5a5";
+        badge.textContent = t("stEmpty");
+        document.getElementById("budgetLeft").style.color = "#f87171";
+        card.classList.add("fuel-critical");
+      }
+
+      const daysTxt = currentBudget.days ? ` (${currentBudget.days} ${t("daysLbl")})` : "";
+      document.getElementById("budgetMeta").textContent =
+        `${t("startLbl")}: ${currentBudget.startDate || "-"}${daysTxt}${currentBudget.note ? " • " + currentBudget.note : ""}`;
+    }
+
+    function renderExpenseCards() {
+      const listEl = document.getElementById("expenseList");
+      if (!listEl) return;
+      if (!isSyncAllowed) {
+        listEl.innerHTML = "";
+        return;
+      }
+      if (allExpenses.length === 0) {
+        listEl.innerHTML = `<div class="loader">${t("noRecords")}</div>`;
+        return;
+      }
+      listEl.innerHTML = allExpenses.slice(0, 45).map(row => buildSingleDayCardHtml(row)).join("");
+    }
+
+    async function loadAllExpenses() {
+      if (!isSyncAllowed) return;
+      try {
+        const res = await fetch(CFG.sheetApiUrl);
+        const raw = await res.json();
+        sheetExpenses = Array.isArray(raw) ? raw : (raw.data || raw.records || []);
+        mergeAndRenderExpenses();
+      } catch (e) {
+        mergeAndRenderExpenses();
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
